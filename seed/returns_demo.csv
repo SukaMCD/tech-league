@@ -1,0 +1,13 @@
+return_id,order_id,request_date,reason,reason_text,buyer_evidence,refund_amount,status,refunded_at,warehouse_received_at,condition_on_receipt
+RET-0001,SHP-2612-0052,2026-12-07,damaged,kemasan bocor saat diterima,photo,95000,REFUNDED,2026-12-08,,
+RET-0002,TKP-2612-0056,2026-12-09,damaged,botol pecah dan tumpah semua,none,129000,REFUNDED,2026-12-10,2026-12-14,GOOD
+RET-0003,TTK-2612-0060,2026-12-20,damaged,"kotak penyok sedikit, minta refund penuh ya min",none,136000,REQUESTED,,,
+RET-0004,SHP-2612-0064,2026-12-22,changed_mind,"warna ternyata kurang cocok di kulit saya, mau balikin",none,89000,REQUESTED,,,
+RET-0005,SHP-2612-0067,2026-12-10,damaged,"segel produk rusak saat pengiriman, terlampir video unboxing",video,129000,REFUNDED,2026-12-14,2026-12-16,DAMAGED
+RET-0006,TTK-2612-0069,2026-12-12,wrong_item,"varian yang dikirim berbeda dari pesanan, terlampir video",video,65000,REFUNDED,2026-12-14,2026-12-16,DAMAGED
+RET-0007,TKP-2612-0071,2026-12-14,damaged,"segel produk rusak saat pengiriman, terlampir video unboxing",video,68000,REFUNDED,2026-12-14,2026-12-16,DAMAGED
+RET-0008,SHP-2612-0073,2026-12-16,wrong_item,"varian yang dikirim berbeda dari pesanan, terlampir video",video,98000,REFUNDED,2026-12-14,2026-12-16,DAMAGED
+RET-0009,TTK-2612-0075,2026-12-18,damaged,"segel produk rusak saat pengiriman, terlampir video unboxing",video,178000,REFUNDED,2026-12-14,2026-12-16,DAMAGED
+RET-0010,TKP-2612-0077,2026-12-20,wrong_item,"varian yang dikirim berbeda dari pesanan, terlampir video",video,85000,REFUNDED,2026-12-14,2026-12-16,DAMAGED
+RET-0011,SHP-2612-0079,2026-12-22,damaged,"segel produk rusak saat pengiriman, terlampir video unboxing",video,78000,REJECTED,,,
+RET-0012,TTK-2612-0081,2026-12-04,wrong_item,"varian yang dikirim berbeda dari pesanan, terlampir video",video,59000,REJECTED,,,

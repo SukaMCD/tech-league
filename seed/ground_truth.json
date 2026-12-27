@@ -1,0 +1,185 @@
+{
+  "period": "2026-12",
+  "total_orders": 100,
+  "total_returns": 12,
+  "total_claimable_loss": 504846,
+  "anomalies": [
+    {
+      "id": "GT-L1-1",
+      "order_id": "TKP-2612-0005",
+      "category": "L1",
+      "subtype": "shipping_weight_overcharge",
+      "expected_loss": 23000,
+      "expected_verdict": "claim",
+      "description": "Kurir menagih 3 kg padahal berat aktual + kemasan < 1 kg"
+    },
+    {
+      "id": "GT-L1-2",
+      "order_id": "TTK-2612-0012",
+      "category": "L1",
+      "subtype": "shipping_weight_overcharge",
+      "expected_loss": 12000,
+      "expected_verdict": "claim",
+      "description": "Salah timbang kurir: ditagih 2 kg untuk 1 botol serum"
+    },
+    {
+      "id": "GT-L1-3",
+      "order_id": "SHP-2612-0019",
+      "category": "L1",
+      "subtype": "shipping_weight_overcharge",
+      "expected_loss": 22000,
+      "expected_verdict": "claim",
+      "description": "Kesalahan dimensi paket kurir (+2 kg)"
+    },
+    {
+      "id": "GT-L1-4",
+      "order_id": "TTK-2612-0027",
+      "category": "L1",
+      "subtype": "shipping_weight_overcharge",
+      "expected_loss": 11000,
+      "expected_verdict": "claim",
+      "description": "Berat tagih 2 kg padahal berat aktual < 0.5 kg"
+    },
+    {
+      "id": "GT-L1-5",
+      "order_id": "SHP-2612-0034",
+      "category": "L1",
+      "subtype": "shipping_weight_overcharge",
+      "expected_loss": 20000,
+      "expected_verdict": "claim",
+      "description": "Overweight tagihan kurir (+2 kg) pada paket kecil"
+    },
+    {
+      "id": "GT-L1-6",
+      "order_id": "TKP-2612-0041",
+      "category": "L1",
+      "subtype": "shipping_weight_overcharge",
+      "expected_loss": 11500,
+      "expected_verdict": "claim",
+      "description": "Berat paket ditagih 2 kg, selisih 1 kg dari SKU master"
+    },
+    {
+      "id": "GT-L2-1",
+      "order_id": "TKP-2612-0008",
+      "category": "L2",
+      "subtype": "admin_fee_overcharge",
+      "expected_loss": 18000,
+      "expected_verdict": "claim",
+      "description": "Potongan biaya admin melebihi tarif kategori sebesar Rp18.000"
+    },
+    {
+      "id": "GT-L2-2",
+      "order_id": "SHP-2612-0022",
+      "category": "L2",
+      "subtype": "duplicate_service_fee",
+      "expected_loss": 3400,
+      "expected_verdict": "claim",
+      "description": "Komponen biaya layanan terpotong ganda (2x tarif normal)"
+    },
+    {
+      "id": "GT-L2-3",
+      "order_id": "TTK-2612-0036",
+      "category": "L2",
+      "subtype": "payment_fee_overcharge",
+      "expected_loss": 15000,
+      "expected_verdict": "claim",
+      "description": "Biaya pembayaran terpotong lebih tinggi Rp15.000 dari aturan"
+    },
+    {
+      "id": "GT-L2-4",
+      "order_id": "TTK-2612-0048",
+      "category": "L2",
+      "subtype": "multi_fee_overcharge",
+      "expected_loss": 22000,
+      "expected_verdict": "claim",
+      "description": "Akumulasi selisih biaya admin dan layanan sebesar Rp22.000"
+    },
+    {
+      "id": "GT-L3-1",
+      "order_id": "SHP-2612-0052",
+      "return_id": "RET-0001",
+      "category": "L3",
+      "subtype": "L3a_unreturned_item",
+      "expected_loss": 95000,
+      "expected_verdict": "claim",
+      "description": "Dana sudah direfund > 7 hari namun barang retur belum kembali ke gudang"
+    },
+    {
+      "id": "GT-L3-2",
+      "order_id": "TKP-2612-0056",
+      "return_id": "RET-0002",
+      "category": "L3",
+      "subtype": "L3b_false_damage_claim",
+      "expected_loss": 129000,
+      "expected_verdict": "claim",
+      "description": "Klaim botol pecah tanpa bukti dan barang diterima gudang dalam kondisi GOOD"
+    },
+    {
+      "id": "GT-L3-3",
+      "order_id": "TTK-2612-0060",
+      "return_id": "RET-0003",
+      "category": "L3",
+      "subtype": "L3c_pending_out_of_window",
+      "expected_loss": 136000,
+      "expected_verdict": "refund_decision",
+      "description": "Pengajuan retur pending melewati batas 7 hari tanpa bukti foto/video"
+    },
+    {
+      "id": "GT-L3-4",
+      "order_id": "SHP-2612-0064",
+      "return_id": "RET-0004",
+      "category": "L3",
+      "subtype": "L3c_pending_no_evidence_changed_mind",
+      "expected_loss": 89000,
+      "expected_verdict": "refund_decision",
+      "description": "Permintaan retur pending alasan berubah pikiran tanpa bukti"
+    },
+    {
+      "id": "GT-L4-1",
+      "order_id": "TTK-2612-0084",
+      "category": "L4",
+      "subtype": "missing_settlement",
+      "expected_loss": 80946,
+      "expected_verdict": "claim",
+      "description": "Pesanan selesai > 5 hari namun belum ada pencairan settlement"
+    },
+    {
+      "id": "GT-L4-2",
+      "order_id": "SHP-2612-0088",
+      "category": "L4",
+      "subtype": "settlement_shortfall",
+      "expected_loss": 42000,
+      "expected_verdict": "claim",
+      "description": "Nominal pencairan settlement kurang Rp42.000 tanpa komponen potongan penjelas"
+    }
+  ],
+  "traps": [
+    {
+      "id": "GT-TRAP-1",
+      "order_id": "SHP-2612-0091",
+      "category": "TRAP_NORMAL",
+      "subtype": "legitimate_volumetric_weight",
+      "expected_loss": 0,
+      "expected_verdict": "normal",
+      "description": "Berat aktual 500g tapi dimensi box 30x25x20 cm -> volumetrik 2.5kg (tagih 3kg sah)"
+    },
+    {
+      "id": "GT-TRAP-2",
+      "order_id": "TKP-2612-0092",
+      "category": "TRAP_NORMAL",
+      "subtype": "below_threshold_rounding",
+      "expected_loss": 0,
+      "expected_verdict": "normal",
+      "description": "Selisih pembulatan biaya Rp500 di bawah ambang deteksi"
+    },
+    {
+      "id": "GT-TRAP-3",
+      "order_id": "TTK-2612-0093",
+      "category": "TRAP_NORMAL",
+      "subtype": "within_settlement_window",
+      "expected_loss": 0,
+      "expected_verdict": "normal",
+      "description": "Pesanan baru selesai 2 hari lalu (masih dalam masa tunggu pencairan 5 hari)"
+    }
+  ]
+}

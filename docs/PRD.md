@@ -2,7 +2,7 @@
 
 | Item | Isi |
 |---|---|
-| Nama kerja produk | **ProfitGuard Agent** (nama boleh diganti tim) |
+| Nama sistem | **[Nama Sistem]** *(belum ditentukan)* |
 | Kompetisi | Tech League 2026 — Software Development (GDGoC IPB University) |
 | Tema | *Agentic Era: Human-AI Collaboration in the Digital Economy* |
 | Platform | Aplikasi web (Cloudflare Workers + D1 + React) |
@@ -13,7 +13,7 @@
 
 ## 1. Ringkasan
 
-ProfitGuard Agent adalah aplikasi web untuk seller multi-marketplace yang mengaudit laporan *settlement* secara otomatis, menemukan uang yang bocor (selisih ongkir, potongan biaya berlebih, retur bermasalah, dana tidak cair), lalu menyiapkan klaim banding lengkap dengan bukti. Agen AI merencanakan audit, memanggil *tools* untuk memeriksa data, dan menyusun aksi. Setiap aksi yang berdampak uang atau keluar sistem (kirim klaim, putuskan refund, kirim notifikasi) wajib disetujui pemilik toko sebelum dieksekusi.
+[Nama Sistem] adalah aplikasi web untuk seller multi-marketplace yang mengaudit laporan *settlement* secara otomatis, menemukan uang yang bocor (selisih ongkir, potongan biaya berlebih, retur bermasalah, dana tidak cair), lalu menyiapkan klaim banding lengkap dengan bukti. Agen AI merencanakan audit, memanggil *tools* untuk memeriksa data, dan menyusun aksi. Setiap aksi yang berdampak uang atau keluar sistem (kirim klaim, putuskan refund, kirim notifikasi) wajib disetujui pemilik toko sebelum dieksekusi.
 
 ---
 
