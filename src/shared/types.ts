@@ -181,3 +181,105 @@ export interface GroundTruthManifest {
   anomalies: GroundTruthCase[];
   traps: GroundTruthCase[];
 }
+
+export interface CsvRowError {
+  file: "orders" | "returns";
+  row: number;
+  message: string;
+}
+
+export interface ImportBatchSummary {
+  id: string;
+  storeId: string;
+  source: "csv" | "demo";
+  period: string;
+  rowCount: number;
+  returnCount: number;
+  createdAt: string;
+}
+
+export interface ImportCsvResponse {
+  batchId: string;
+  storeId: string;
+  source: "csv";
+  period: string;
+  orderCount: number;
+  returnCount: number;
+  createdAt: string;
+}
+
+export interface CandidateCase {
+  candidateId: string;
+  category: LeakageCategory;
+  subtype: string;
+  orderId: string;
+  returnId: string | null;
+  channel: Channel;
+  sku: string;
+  expectedAmount: number;
+  actualAmount: number;
+  estimatedLoss: number;
+  summary: string;
+  details: Record<string, unknown>;
+}
+
+export interface CandidatesResponse {
+  batchId: string;
+  referenceDate: string;
+  totalOrders: number;
+  totalReturns: number;
+  totalCandidates: number;
+  totalEstimatedLoss: number;
+  byCategory: Record<LeakageCategory, number>;
+  candidates: CandidateCase[];
+}
+
+export const SandboxDisputeRequestSchema = z.object({
+  caseId: z.string().min(1),
+  channel: ChannelEnum,
+  amount: z.coerce.number().int().positive(),
+  reason: z.string().min(3),
+  pdfKey: z.string().nullable().optional(),
+});
+export type SandboxDisputeRequest = z.infer<typeof SandboxDisputeRequestSchema>;
+
+export interface SandboxDisputeTicket {
+  id: string;
+  caseId: string;
+  channel: Channel;
+  amount: number;
+  reason: string;
+  status: DisputeTicketStatus;
+  pdfKey: string | null;
+  createdAt: string;
+}
+
+export const SandboxReturnDecisionSchema = z.object({
+  decision: z.enum(["accept", "reject"]),
+  note: z.string().optional(),
+  caseId: z.string().optional(),
+});
+export type SandboxReturnDecisionRequest = z.infer<
+  typeof SandboxReturnDecisionSchema
+>;
+
+export interface CourierTrackingEvent {
+  timestamp: string;
+  location: string;
+  status: string;
+  note: string;
+}
+
+export interface CourierTrackingResponse {
+  awb: string;
+  courier: string;
+  orderId: string;
+  channel: Channel;
+  chargedWeightG: number;
+  skuExpectedWeightG: number;
+  volumetricWeightKg: number;
+  weightDiscrepancyG: number;
+  deliveredDate: string | null;
+  events: CourierTrackingEvent[];
+}
+
