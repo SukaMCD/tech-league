@@ -15,7 +15,7 @@ export default function App() {
     <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-6">
       <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
         <h1 className="text-xl font-bold tracking-tight">
-          E-Commerce Profit Leak &amp; Dispute Agent
+          Settleprofit - E-Commerce Profit Leak &amp; Dispute Agent
         </h1>
         <p className="text-sm text-slate-600 mt-1">
           Project initialized on Cloudflare Workers + Hono + D1 + React (Vite).

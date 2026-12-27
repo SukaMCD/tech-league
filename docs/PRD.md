@@ -1,8 +1,8 @@
-# PRD — E-Commerce Profit Leak & Dispute Agent
+# PRD - Settleprofit (E-Commerce Profit Leak & Dispute Agent)
 
 | Item | Isi |
 |---|---|
-| Nama sistem | **[Nama Sistem]** *(belum ditentukan)* |
+| Nama sistem | **Settleprofit** |
 | Kompetisi | Tech League 2026 — Software Development (GDGoC IPB University) |
 | Tema | *Agentic Era: Human-AI Collaboration in the Digital Economy* |
 | Platform | Aplikasi web (Cloudflare Workers + D1 + React) |
@@ -13,7 +13,7 @@
 
 ## 1. Ringkasan
 
-[Nama Sistem] adalah aplikasi web untuk seller multi-marketplace yang mengaudit laporan *settlement* secara otomatis, menemukan uang yang bocor (selisih ongkir, potongan biaya berlebih, retur bermasalah, dana tidak cair), lalu menyiapkan klaim banding lengkap dengan bukti. Agen AI merencanakan audit, memanggil *tools* untuk memeriksa data, dan menyusun aksi. Setiap aksi yang berdampak uang atau keluar sistem (kirim klaim, putuskan refund, kirim notifikasi) wajib disetujui pemilik toko sebelum dieksekusi.
+Settleprofit adalah aplikasi web untuk seller multi-marketplace yang mengaudit laporan *settlement* secara otomatis, menemukan uang yang bocor (selisih ongkir, potongan biaya berlebih, retur bermasalah, dana tidak cair), lalu menyiapkan klaim banding lengkap dengan bukti. Agen AI merencanakan audit, memanggil *tools* untuk memeriksa data, dan menyusun aksi. Setiap aksi yang berdampak uang atau keluar sistem (kirim klaim, putuskan refund, kirim notifikasi) wajib disetujui pemilik toko sebelum dieksekusi.
 
 ---
 
@@ -26,16 +26,16 @@ Seller dengan omzet Rp50–500 juta/bulan memproses ratusan sampai ribuan pesana
 2. Kesalahan per pesanan kecil (Rp2.000–Rp30.000), sehingga terasa tidak sepadan dicek satu per satu, padahal akumulasinya besar.
 3. Klaim banding punya batas waktu dan butuh bukti yang tersusun (berat SKU, resi, foto, perhitungan). Kalau terlambat, uang hangus.
 
-### 2.2 Hipotesis yang harus divalidasi tim
+### 2.2 Pendekatan validasi masalah dan dampak (Proposal)
 > [!IMPORTANT]
-> Angka di bawah adalah **hipotesis**, belum ada sumbernya. Proposal (bagian Latar Belakang) wajib memakai data yang bisa dipertanggungjawabkan. Lakukan wawancara 3–5 seller dan cari sumber publik sebelum 2 Januari.
+> Proposal (bagian Latar Belakang & Dampak) wajib memakai sumber yang dapat diverifikasi dan data uji jujur tanpa angka karangan. Validasi dilakukan dengan dua pendekatan: **studi kebijakan resmi & data publik (IEEE)** serta **pengujian komparatif manual vs Settleprofit** pada dataset sintetis.
 
-| ID | Hipotesis | Cara validasi |
-|---|---|---|
-| H1 | Kebocoran yang tidak diklaim sekitar 1–5% dari omzet bersih | Wawancara seller + minta mereka cek 1 bulan laporan |
-| H2 | Rekonsiliasi manual makan 3–6 jam per minggu | Wawancara seller / admin toko |
-| H3 | Mayoritas seller tidak pernah mengajukan banding selisih ongkir | Wawancara + survei singkat (Google Form) |
-| H4 | Seller mau memakai AI asal tidak ada aksi yang terkirim tanpa izin | Wawancara (pertanyaan khusus soal kepercayaan) |
+| Aspek | Sumber / Metode Validasi |
+|---|---|
+| Skala pasar & mekanisme potongan | Laporan publik *e-Conomy SEA 2025* / BPS dan dokumentasi kebijakan resmi Shopee, Tokopedia, serta TikTok Shop (penyesuaian ongkir otomatis, struktur biaya berlapis, tenggat banding 2-7 hari kerja) |
+| Efisiensi waktu audit | Pengujian komparatif langsung oleh tim: durasi audit manual di Excel vs durasi audit Settleprofit pada 100 pesanan + 12 retur sintetis |
+| Potensi pemulihan dana | Pengukuran langsung pada dataset uji sintetis (*ground truth* 16 anomali = Rp504.846 potensi klaim + 100% berkas bukti PDF) |
+| Kebutuhan kendali manusia (HITL) | Telaah kebijakan penalti toko/poin pelanggaran marketplace bila klaim atau penolakan retur keliru |
 
 ---
 
@@ -75,9 +75,9 @@ Seller dengan omzet Rp50–500 juta/bulan memproses ratusan sampai ribuan pesana
 | Aksi berisiko yang tereksekusi tanpa approval | **0** (wajib) |
 | Klaim yang punya PDF bukti lengkap | 100% |
 
-### 4.3 Metrik dampak (untuk proposal, hasil wawancara)
-- Estimasi Rupiah yang bisa diklaim per bulan per toko.
-- Estimasi jam kerja yang dihemat per minggu.
+### 4.3 Metrik dampak (untuk proposal, hasil uji komparatif)
+- Potensi Rupiah yang berhasil dideteksi dan disiapkan klaimnya pada dataset uji (target Rp504.846 pada 100 pesanan sintetis).
+- Perbandingan waktu audit manual di Excel vs audit otomatis Settleprofit pada batch 100 pesanan + 12 retur.
 
 ---
 
@@ -461,7 +461,7 @@ Alur utama: Landing → Coba Demo → Import (Muat Dataset Demo) → Audit Run �
 | Output agen tidak konsisten antar run | Demo tidak stabil | Temperature rendah, prompt sistem ketat, uji 10× sebelum rekam video |
 | Email masuk spam / Resend butuh domain | Bukti aksi tidak terlihat | Pakai Telegram sebagai jalur utama, email sebagai tambahan |
 | Waktu habis | Fitur setengah jadi | Prioritaskan F-01 s.d. F-14; F-15 s.d. F-17 dipangkas bila terlambat |
-| Klaim angka masalah tanpa sumber | Nilai Identifikasi Masalah turun | Wawancara seller sebelum 2 Januari, kutip sumber dengan gaya IEEE |
+| Klaim angka masalah tanpa sumber | Nilai Identifikasi Masalah turun | Gunakan kutipan IEEE kebijakan resmi 3 marketplace & laporan publik, serta data eksperimen komparatif manual vs Settleprofit |
 
 ---
 
@@ -475,7 +475,6 @@ Alur utama: Landing → Coba Demo → Import (Muat Dataset Demo) → Audit Run �
 ---
 
 ## 18. Pertanyaan Terbuka untuk Tim
-1. Nama produk final?
-2. Jalur notifikasi utama: Telegram, email, atau keduanya?
-3. Siapa yang mewawancarai seller dan kapan?
-4. Siapa pemilik akun Cloudflare dan Gemini API key untuk deployment final?
+1. Jalur notifikasi utama: Telegram, email, atau keduanya?
+2. Siapa pemilik akun Cloudflare, Gemini API key, dan Groq API key untuk deployment final?
+3. Siapa anggota tim yang melakukan pengujian waktu audit manual Excel vs Settleprofit pada 2 Januari?

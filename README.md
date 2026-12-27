@@ -1,4 +1,4 @@
-# [Nama Sistem] - E-Commerce Profit Leak & Dispute Agent
+# Settleprofit - E-Commerce Profit Leak & Dispute Agent
 
 > **Tech League 2026 - Cabang Software Development (GDGoC IPB University)**  
 > **Tema:** *"Agentic Era: Human-AI Collaboration in the Digital Economy"*  
@@ -8,7 +8,7 @@
 
 ## 1. Project Header
 
-**[Nama Sistem]** adalah aplikasi web berbasis agen AI untuk pemilik toko daring multi-*marketplace* (Shopee, Tokopedia, TikTok Shop) yang mengaudit laporan *settlement* dan retur secara otomatis, mendeteksi kebocoran profit pada empat kategori utama (`L1`–`L4`), menyusun paket bukti banding (PDF), serta mengeksekusi klaim dan keputusan *refund* di bawah kendali penuh manusia (*Human-in-the-Loop*).
+**Settleprofit** adalah aplikasi web berbasis agen AI untuk pemilik toko daring multi-*marketplace* (Shopee, Tokopedia, TikTok Shop) yang mengaudit laporan *settlement* dan retur secara otomatis, mendeteksi kebocoran profit pada empat kategori utama (`L1`–`L4`), menyusun paket bukti banding (PDF), serta mengeksekusi klaim dan keputusan *refund* di bawah kendali penuh manusia (*Human-in-the-Loop*).
 
 - **Live Deployment:** `[URL_LIVE_DEPLOYMENT_AKAN_DIISI_SAAT_DEPLOY]`
 - **Repositori Publik:** https://github.com/SukaMCD/tech-league
