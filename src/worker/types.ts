@@ -3,6 +3,8 @@ export interface Env {
   ASSETS: Fetcher;
   GEMINI_API_KEY: string;
   GEMINI_MODEL?: string;
+  GROQ_API_KEY?: string;
+  GROQ_MODEL?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   TELEGRAM_BOT_TOKEN?: string;

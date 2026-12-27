@@ -40,7 +40,7 @@
 | **Visualisasi & Ikon** | Recharts, Lucide React | `2.15.3`, `0.511.0` | MIT / ISC |
 | **Backend & Edge Runtime** | Cloudflare Workers (Wrangler), Hono | `4.14.0`, `4.7.0` | Apache-2.0 / MIT |
 | **Database & ORM** | Cloudflare D1 (SQLite), Drizzle ORM, Drizzle Kit | `0.41.0`, `0.30.6` | Apache-2.0 |
-| **AI Agent Layer** | Google Gemini API (`@google/genai`, `gemini-2.5-flash`) | `1.0.0` | Apache-2.0 |
+| **AI Agent Layer** | Google Gemini API (`@google/genai`, `gemini-2.5-flash`) + Groq Fallback (`llama-3.3-70b-versatile` via REST) | `1.0.0` / HTTP API | Apache-2.0 |
 | **Validasi, CSV & PDF** | Zod, PapaParse, pdf-lib | `3.24.2`, `5.5.2`, `1.17.1` | MIT |
 | **Notifikasi Eksternal** | Telegram Bot API / Resend HTTP API | HTTP API | - |
 
@@ -62,8 +62,10 @@ Salin `.dev.vars.example` menjadi `.dev.vars` untuk pengembangan lokal (berkas `
 
 | Variable | Wajib | Deskripsi |
 |---|---|---|
-| `GEMINI_API_KEY` | Ya | API key Google Gemini untuk penalaran & *function calling* agen |
+| `GEMINI_API_KEY` | Ya | API key Google Gemini untuk penalaran & *function calling* agen (primary) |
 | `GEMINI_MODEL` | Tidak | Nama model Gemini (default: `gemini-2.5-flash`) |
+| `GROQ_API_KEY` | Tidak | API key Groq sebagai *fallback* otomatis bila Gemini kena *rate limit* (`429`) / error `5xx` |
+| `GROQ_MODEL` | Tidak | Nama model Groq fallback (default: `llama-3.3-70b-versatile`) |
 | `TELEGRAM_BOT_TOKEN` | Tidak | Token bot Telegram untuk mengirim notifikasi tiket klaim nyata |
 | `TELEGRAM_CHAT_ID` | Tidak | Chat ID tujuan notifikasi Telegram |
 | `RESEND_API_KEY` | Tidak | API key Resend untuk pengiriman email tiket banding |
@@ -155,5 +157,5 @@ Terima kasih kepada ekosistem *open-source*: React, Vite, Tailwind CSS, Hono, Cl
 
 ### Deklarasi Penggunaan Alat Bantu AI
 Sesuai ketentuan orisinalitas Tech League 2026:
-1. Aplikasi ini mengintegrasikan **Google Gemini API (`gemini-2.5-flash`)** sebagai mesin penalaran dan *tool calling* pada fitur agen AI.
+1. Aplikasi ini mengintegrasikan **Google Gemini API (`gemini-2.5-flash`)** sebagai mesin penalaran utama serta **Groq API (`llama-3.3-70b-versatile`)** sebagai *fallback* otomatis pada fitur agen AI.
 2. Selama proses pengembangan, tim memanfaatkan alat bantu AI (seperti Gemini dan Claude) untuk keperluan *brainstorming*, penyusunan dokumentasi teknis, *debugging*, serta *refactoring* kode dengan pengawasan, verifikasi, dan penguasaan penuh dari seluruh anggota tim.

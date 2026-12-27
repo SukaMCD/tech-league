@@ -219,7 +219,8 @@ PDF bukti disimpan sebagai BLOB di D1 (MVP) atau Cloudflare R2 bila ukuran membe
 ## 8. Desain Agen AI
 
 ### 8.1 Model dan pendekatan
-- Model: `gemini-2.5-flash` lewat `@google/genai` dengan *function calling*.
+- **Model utama (Primary):** `gemini-2.5-flash` lewat `@google/genai` dengan *function calling*.
+- **Model cadangan (Fallback):** **Groq (`llama-3.3-70b-versatile`)** melalui OpenAI-compatible REST API (`fetch` native, opsional jika `GROQ_API_KEY` dikonfigurasi). Dipicu otomatis bila Gemini terkena *rate limit* (`429`), *timeout*, atau error `5xx` setelah retry.
 - Pola: **plan → act → observe → propose**, dengan status run disimpan di D1 sehingga bisa dijeda saat menunggu approval dan dilanjutkan setelahnya.
 - *Pre-screening* deterministik (SQL/TypeScript) berjalan dulu agar agen hanya mendalami kandidat kasus, bukan 100 baris satu per satu. Ini menjaga latensi, biaya token, dan batas Workers.
 
@@ -314,7 +315,7 @@ Kartu approval menampilkan: jenis aksi, nominal, kasus terkait, bukti (tabel per
 - Semua hasil tool berupa JSON terstruktur dan divalidasi `zod`.
 - Teks dari CSV (misalnya `reason_text`) diperlakukan sebagai data, dibungkus penanda khusus di prompt, dan tidak pernah dieksekusi sebagai instruksi (mitigasi *prompt injection*).
 - Nominal klaim akhir dihitung ulang oleh server dari data, bukan diambil mentah dari teks LLM.
-- Retry 2× dengan *backoff* untuk error Gemini; jika tetap gagal, run berstatus `failed` dengan pesan jelas di UI.
+- Retry 2× dengan *backoff* untuk error Gemini; jika tetap gagal (mis. `429`/`5xx`) dan `GROQ_API_KEY` tersedia, otomatis *fallback* ke Groq (`llama-3.3-70b-versatile`) dengan skema tool & validasi `zod` yang sama. Jika keduanya gagal, run berstatus `failed` dengan pesan jelas di UI.
 
 ---
 
@@ -454,7 +455,7 @@ Alur utama: Landing → Coba Demo → Import (Muat Dataset Demo) → Audit Run �
 
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Kuota/limit Gemini habis saat juri menguji | Fitur utama mati | Rate limit per IP, pantau kuota, siapkan API key cadangan (pengisian ulang kuota diizinkan setelah code freeze) |
+| Kuota/limit Gemini habis saat juri menguji | Fitur utama mati | Otomatis *fallback* ke Groq (`llama-3.3-70b-versatile`), rate limit per IP, pantau kuota, siapkan API key cadangan (pengisian ulang kuota diizinkan setelah code freeze) |
 | Batas CPU Workers free plan | Request gagal | Pre-screening ringan, PDF sederhana, upgrade Workers Paid bila perlu |
 | Agen menghasilkan nominal salah | Klaim keliru | Nominal dihitung ulang server, validasi zod, HITL |
 | Output agen tidak konsisten antar run | Demo tidak stabil | Temperature rendah, prompt sistem ketat, uji 10× sebelum rekam video |
