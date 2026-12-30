@@ -5,6 +5,9 @@ import { demoRoutes } from "./routes/demo";
 import { importRoutes } from "./routes/imports";
 import { sandboxRoutes } from "./routes/sandbox";
 import { runRoutes } from "./routes/runs";
+import { actionRoutes } from "./routes/actions";
+import { caseRoutes } from "./routes/cases";
+import { dashboardRoutes } from "./routes/dashboard";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -21,5 +24,8 @@ app.route("/", demoRoutes);
 app.route("/", importRoutes);
 app.route("/", sandboxRoutes);
 app.route("/", runRoutes);
+app.route("/", actionRoutes);
+app.route("/", caseRoutes);
+app.route("/", dashboardRoutes);
 
 export default app;

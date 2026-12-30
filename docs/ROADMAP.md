@@ -49,12 +49,12 @@
 - [ ] Halaman *Audit Run* (input instruksi, *Plan Checklist*, *Live Agent Execution Trace* via SSE, ringkasan temuan)
 - [ ] Halaman *Detail Kasus* (tabel *expected vs actual*, data SKU, tracking, retur)
 
-### Fase 5 (31 Des-1 Jan 2027)
+### Fase 5 (31 Des-1 Jan 2027) - Backend Selesai, Sisa UI
 - [ ] Halaman *Approval Inbox* (badge pending, kartu bukti, pratinjau PDF, tombol **Approve / Modify / Reject**)
-- [ ] Endpoint `GET /api/actions` & `POST /api/actions/:id/decision`
-- [ ] *Re-planning* nyata oleh agen saat user memilih **Reject** beserta alasan
-- [ ] 4 eksekutor sisi server (`generateDisputeDossierPdf` via `pdf-lib`, `submitDisputeTicket`, `decideRefund`, `sendNotification` via Telegram/Resend)
-- [ ] Endpoint `GET /api/cases/:id` & `GET /api/cases/:id/pdf`
+- [x] Endpoint `GET /api/actions` & `POST /api/actions/:id/decision`
+- [x] *Re-planning* nyata oleh agen saat user memilih **Reject** beserta alasan
+- [x] 4 eksekutor sisi server (`generateDisputeDossierPdf` via `pdf-lib`, `submitDisputeTicket`, `decideRefund`, `sendNotification` via Telegram/Resend)
+- [x] Endpoint `GET /api/cases/:id`, `GET /api/cases/:id/pdf`, `GET /api/dashboard/summary`, & `GET /api/audit-logs`
 
 ### Fase 6 (1-2 Jan 2027)
 - [ ] Halaman *Sandbox Seller Center* (daftar tiket banding masuk & status keputusan retur)

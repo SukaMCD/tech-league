@@ -369,4 +369,96 @@ export interface AuditRunDetail extends AuditRunSummary {
   proposedActions: ProposedActionRecord[];
 }
 
+export const ActionDecisionRequestSchema = z
+  .object({
+    decision: z.enum(["approve", "modify", "reject"]),
+    note: z.string().trim().optional(),
+    edited_payload: z.record(z.unknown()).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.decision === "reject" && (!data.note || data.note.length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["note"],
+        message: "Alasan penolakan wajib diisi minimal 3 karakter saat Reject.",
+      });
+    }
+  });
+export type ActionDecisionRequest = z.infer<typeof ActionDecisionRequestSchema>;
+
+export interface EnrichedProposedAction extends ProposedActionRecord {
+  caseSummary: {
+    id: string;
+    category: LeakageCategory;
+    orderId: string;
+    returnId: string | null;
+    expectedAmount: number;
+    actualAmount: number;
+    lossAmount: number;
+    verdict: CaseVerdict;
+    status: string;
+  } | null;
+  pdfPreviewUrl: string | null;
+}
+
+export interface ActionExecutionResult {
+  ticketId?: string;
+  pdfUrl?: string;
+  returnDecision?: {
+    returnId: string;
+    status: string;
+  };
+  notifications: Array<{
+    channel: "telegram" | "email";
+    status: string;
+    target: string;
+  }>;
+}
+
+export interface ActionDecisionResponse {
+  actionId: string;
+  decision: "approve" | "modify" | "reject";
+  status: ProposedActionStatus;
+  execution?: ActionExecutionResult;
+  replan?: {
+    replanSummary: string;
+    newActionIds: string[];
+    providerUsed: "gemini" | "groq";
+  };
+}
+
+export interface DashboardSummaryResponse {
+  totalBatches: number;
+  totalOrdersImported: number;
+  totalRuns: number;
+  totalCases: number;
+  totalLossDetected: number;
+  totalClaimedAmount: number;
+  pendingApprovalsCount: number;
+  submittedTicketsCount: number;
+  byCategory: Array<{
+    category: LeakageCategory;
+    count: number;
+    lossAmount: number;
+  }>;
+  byChannel: Array<{
+    channel: Channel;
+    count: number;
+    lossAmount: number;
+  }>;
+  recentRuns: AuditRunSummary[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor: AuditActor;
+  event: string;
+  refType: string;
+  refId: string;
+  before: unknown;
+  after: unknown;
+  createdAt: string;
+}
+
+
 
