@@ -11,9 +11,9 @@
 |---|---|---|---|
 | 26-27 Des 2026 | Fase 1 | Skema D1, migrasi, *seed* aturan tarif, dan generator dataset demo + *ground truth* | Selesai (`dfd5026`) |
 | 27-28 Des 2026 | Fase 2 | Fitur impor CSV, *pre-screening* L1-L4, dan *endpoint sandbox* | Selesai (`7bc0011`) |
-| 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Berikutnya |
-| 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, dan *Audit Run* | Belum |
-| 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Belum |
+| 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Selesai |
+| 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, dan *Audit Run* | Berjalan |
+| 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Berikutnya |
 | 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Belum |
 | 2 Jan 2027 | Freeze | *Feature freeze* internal, uji *ground truth*, dan perbaikan *bug* | Belum |
 | 2-4 Jan 2027 | Dokumen | Penyusunan proposal teknis, tangkapan layar, README, dan poster | Berjalan |
@@ -35,12 +35,12 @@
 - [x] Sandbox Marketplace API (`POST/GET /api/sandbox/marketplace/disputes`, `POST /api/sandbox/marketplace/returns/:id/decision`)
 - [x] Sandbox Courier Tracking API (`GET /api/sandbox/courier/tracking/:awb`)
 
-### Fase 3 (28-30 Des 2026) - Berikutnya
-- [ ] Klien LLM multi-provider: Primary `gemini-2.5-flash` (`@google/genai`) + Fallback otomatis Groq (`llama-3.3-70b-versatile`)
-- [ ] 10 *read/analysis tools* (`create_plan`, `list_candidate_cases`, `get_order_detail`, `get_sku_master`, `calculate_billed_weight`, `calculate_expected_fees`, `inspect_return`, `get_courier_tracking`, `record_finding`, `draft_dispute`)
-- [ ] Tool `request_approval` (menjeda run ke `awaiting_approval`, eksekutor terpisah total dari LLM)
-- [ ] *Agent orchestrator loop* (maks. 25 langkah / 40 *tool call*, mitigasi *prompt injection*, simpan `agent_steps`)
-- [ ] Endpoint `POST /api/runs`, `GET /api/runs/:id`, dan *SSE streaming* `GET /api/runs/:id/stream`
+### Fase 3 (28-30 Des 2026) - Selesai
+- [x] Klien LLM multi-provider: Primary `gemini-2.5-flash` (`@google/genai`) + Fallback otomatis Groq (`llama-3.3-70b-versatile`)
+- [x] 10 *read/analysis tools* (`create_plan`, `list_candidate_cases`, `get_order_detail`, `get_sku_master`, `calculate_billed_weight`, `calculate_expected_fees`, `inspect_return`, `get_courier_tracking`, `record_finding`, `draft_dispute`)
+- [x] Tool `request_approval` (menjeda run ke `awaiting_approval`, eksekutor terpisah total dari LLM)
+- [x] *Agent orchestrator loop* (maks. 25 langkah / 40 *tool call*, mitigasi *prompt injection*, simpan `agent_steps`)
+- [x] Endpoint `POST /api/runs`, `GET /api/runs/:id`, dan *SSE streaming* `GET /api/runs/:id/stream`
 
 ### Fase 4 (29-31 Des 2026)
 - [ ] Halaman *Landing* (tombol **Coba Demo 1 Klik**)

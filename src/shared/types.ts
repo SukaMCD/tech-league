@@ -283,3 +283,90 @@ export interface CourierTrackingResponse {
   events: CourierTrackingEvent[];
 }
 
+export const PlanStepSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  category: z.string().optional(),
+  status: z.enum(["pending", "in_progress", "done"]).default("pending"),
+});
+export type PlanStep = z.infer<typeof PlanStepSchema>;
+
+export const CreateRunRequestSchema = z.object({
+  batchId: z.string().min(1),
+  instruction: z.string().min(3).max(1000),
+  referenceDate: z.string().optional(),
+  execute: z.boolean().optional(),
+});
+export type CreateRunRequest = z.infer<typeof CreateRunRequestSchema>;
+
+export interface AgentStepRecord {
+  id: string;
+  runId: string;
+  seq: number;
+  type: AgentStepType;
+  name: string;
+  input: unknown;
+  output: unknown;
+  durationMs: number | null;
+  createdAt: string;
+}
+
+export interface AuditCaseRecord {
+  id: string;
+  runId: string;
+  category: LeakageCategory;
+  orderId: string;
+  returnId: string | null;
+  expectedAmount: number;
+  actualAmount: number;
+  lossAmount: number;
+  confidence: number;
+  verdict: CaseVerdict;
+  evidence: Record<string, unknown>;
+  status: string;
+}
+
+export interface ProposedActionRecord {
+  id: string;
+  runId: string;
+  caseId: string | null;
+  actionType: ProposedActionType;
+  payload: Record<string, unknown>;
+  rationale: string;
+  riskLevel: RiskLevel;
+  status: ProposedActionStatus;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  editedPayload: Record<string, unknown> | null;
+}
+
+export interface AuditRunTotals {
+  candidateCount: number;
+  casesRecorded: number;
+  totalLossDetected: number;
+  pendingApprovals: number;
+  toolCallsUsed: number;
+  providerUsed?: "gemini" | "groq";
+  fallbackTriggered?: boolean;
+  errorMessage?: string;
+}
+
+export interface AuditRunSummary {
+  id: string;
+  batchId: string;
+  instruction: string;
+  status: AuditRunStatus;
+  plan: PlanStep[];
+  totals: AuditRunTotals | null;
+  stepCount: number;
+  createdAt: string;
+}
+
+export interface AuditRunDetail extends AuditRunSummary {
+  steps: AgentStepRecord[];
+  cases: AuditCaseRecord[];
+  proposedActions: ProposedActionRecord[];
+}
+
+
