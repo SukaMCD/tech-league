@@ -1,18 +1,28 @@
 import { eq } from "drizzle-orm";
-import type {
-  CandidateCase,
-  CandidatesResponse,
-  Channel,
-  LeakageCategory,
+import {
+  isValidIsoDate,
+  type CandidateCase,
+  type CandidatesResponse,
+  type Channel,
+  type LeakageCategory,
+  type PrescreenDataWarning,
 } from "../../shared/types";
 import type { AppDb } from "../db/seed-service";
 import {
   courierRules,
   feeRules,
+  importBatches,
   orders,
   returns,
   skuMaster,
 } from "../db/schema";
+import { DEMO_DATASET_REFERENCE_DATE } from "../db/seed-data";
+import {
+  calculateExpectedOrderFees,
+  calculateExpectedWeightAndShipping,
+} from "./calculations";
+
+export { calculateExpectedOrderFees, calculateExpectedWeightAndShipping };
 
 export interface PrescreenOrderInput {
   orderId: string;
@@ -77,61 +87,100 @@ export interface PrescreenCourierRuleInput {
   minKg: number;
 }
 
-function diffDays(fromIso: string, toIso: string): number {
+type FeeComponent = "admin" | "service" | "payment";
+
+const DUPLICATE_FEE_TOLERANCE = 50;
+const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+export function todayIsoDateUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function diffIsoDays(fromIso: string, toIso: string): number | null {
+  if (!isValidIsoDate(fromIso) || !isValidIsoDate(toIso)) {
+    return null;
+  }
   const from = Date.parse(`${fromIso}T00:00:00Z`);
   const to = Date.parse(`${toIso}T00:00:00Z`);
-  if (Number.isNaN(from) || Number.isNaN(to)) return 0;
-  return Math.floor((to - from) / (1000 * 60 * 60 * 24));
+  if (Number.isNaN(from) || Number.isNaN(to)) {
+    return null;
+  }
+  return Math.floor((to - from) / MS_PER_DAY);
 }
 
-export function calculateExpectedWeightAndShipping(
-  sku: PrescreenSkuInput,
-  qty: number,
-  courier: PrescreenCourierRuleInput,
-) {
-  const actualWeightG = sku.weightG * qty + sku.packagingG;
-  const actualWeightKg = actualWeightG / 1000;
-  const volumetricTotalKg =
-    ((sku.lengthCm * sku.widthCm * sku.heightCm) / 6000) * qty;
-  const billedKg = Math.max(
-    courier.minKg,
-    Math.ceil(Math.max(actualWeightKg, volumetricTotalKg)),
-  );
-  const expectedShippingFee = billedKg * courier.pricePerKg;
-  return {
-    actualWeightG,
-    volumetricTotalKg: Number(volumetricTotalKg.toFixed(3)),
-    billedKg,
-    billedWeightG: billedKg * 1000,
-    expectedShippingFee,
-  };
-}
+function classifyL2FeeAnomaly(params: {
+  expected: { adminFee: number; serviceFee: number; paymentFee: number };
+  actual: { adminFee: number; serviceFee: number; paymentFee: number };
+}) {
+  const entries: Array<{
+    component: FeeComponent;
+    expected: number;
+    actual: number;
+    diff: number;
+  }> = [
+    {
+      component: "admin",
+      expected: params.expected.adminFee,
+      actual: params.actual.adminFee,
+      diff: params.actual.adminFee - params.expected.adminFee,
+    },
+    {
+      component: "service",
+      expected: params.expected.serviceFee,
+      actual: params.actual.serviceFee,
+      diff: params.actual.serviceFee - params.expected.serviceFee,
+    },
+    {
+      component: "payment",
+      expected: params.expected.paymentFee,
+      actual: params.actual.paymentFee,
+      diff: params.actual.paymentFee - params.expected.paymentFee,
+    },
+  ];
 
-export function calculateExpectedOrderFees(
-  channel: string,
-  category: string,
-  itemTotal: number,
-  rules: PrescreenFeeRuleInput[],
-) {
-  const calc = (component: string) => {
-    const rule = rules.find(
-      (r) =>
-        r.channel === channel &&
-        r.category === category &&
-        r.component === component,
-    );
-    if (!rule) return 0;
-    const raw = Math.round(itemTotal * rule.rate);
-    return rule.maxAmount !== null ? Math.min(raw, rule.maxAmount) : raw;
-  };
-  const adminFee = calc("admin");
-  const serviceFee = calc("service");
-  const paymentFee = calc("payment");
+  // Duplicate fee means charged approximately 2x the expected tariff, not any >= 2x overcharge or low-value rounding
+  const duplicateComponents = entries
+    .filter(
+      (e) =>
+        e.expected > DUPLICATE_FEE_TOLERANCE &&
+        e.diff > DUPLICATE_FEE_TOLERANCE &&
+        Math.abs(e.actual - e.expected * 2) <=
+          Math.min(DUPLICATE_FEE_TOLERANCE, Math.floor(e.expected * 0.25)),
+    )
+    .map((e) => e.component);
+
+  const overchargedComponents = entries
+    .filter((e) => e.diff > DUPLICATE_FEE_TOLERANCE)
+    .map((e) => e.component);
+
+  const isPureDuplicate =
+    duplicateComponents.length > 0 &&
+    overchargedComponents.every((c) => duplicateComponents.includes(c));
+
+  let subtype: string;
+  if (isPureDuplicate) {
+    subtype =
+      duplicateComponents.length === 1
+        ? `duplicate_${duplicateComponents[0]}_fee`
+        : "duplicate_platform_fee";
+  } else if (overchargedComponents.length > 1) {
+    subtype = "multi_fee_overcharge";
+  } else if (overchargedComponents.length === 1) {
+    subtype = `${overchargedComponents[0]}_fee_overcharge`;
+  } else {
+    subtype = "fee_overcharge";
+  }
+
   return {
-    adminFee,
-    serviceFee,
-    paymentFee,
-    totalFees: adminFee + serviceFee + paymentFee,
+    subtype,
+    isPureDuplicate,
+    duplicateComponents,
+    overchargedComponents,
+    componentDiffs: {
+      adminFee: entries[0].diff,
+      serviceFee: entries[1].diff,
+      paymentFee: entries[2].diff,
+    },
   };
 }
 
@@ -144,12 +193,19 @@ export function runDeterministicPrescreening(params: {
   courierRules: PrescreenCourierRuleInput[];
   referenceDate?: string;
 }): CandidatesResponse {
-  const referenceDate = params.referenceDate ?? "2026-12-27";
+  const referenceDate = params.referenceDate ?? todayIsoDateUtc();
+  if (!isValidIsoDate(referenceDate)) {
+    throw new Error(
+      `Tanggal referensi '${referenceDate}' tidak valid. Gunakan format YYYY-MM-DD.`,
+    );
+  }
+
   const skuMap = new Map(params.skus.map((s) => [s.sku, s]));
   const courierMap = new Map(params.courierRules.map((c) => [c.courier, c]));
   const orderMap = new Map(params.orders.map((o) => [o.orderId, o]));
 
   const candidates: CandidateCase[] = [];
+  const dataWarnings: PrescreenDataWarning[] = [];
   let seq = 1;
   const nextId = (cat: LeakageCategory) =>
     `cand_${cat}_${String(seq++).padStart(3, "0")}`;
@@ -182,6 +238,7 @@ export function runDeterministicPrescreening(params: {
           expectedAmount: weight.expectedShippingFee,
           actualAmount: order.shippingFeeCharged,
           estimatedLoss: shippingDiff,
+          claimable: true,
           summary: `Berat ditagih ${order.chargedWeightG}g > berat seharusnya ${weight.billedWeightG}g (selisih ongkir Rp${shippingDiff.toLocaleString("id-ID")})`,
           details: {
             awb: order.awb,
@@ -212,38 +269,43 @@ export function runDeterministicPrescreening(params: {
         order.adminFee + order.serviceFee + order.paymentFee;
       const feeDiff = actualTotalFees - expected.totalFees;
 
-      const isDuplicateAdmin =
-        expected.adminFee > 0 && order.adminFee >= expected.adminFee * 2 - 50;
-      const isDuplicateService =
-        expected.serviceFee > 0 &&
-        order.serviceFee >= expected.serviceFee * 2 - 50;
-      const isDuplicatePayment =
-        expected.paymentFee > 0 &&
-        order.paymentFee >= expected.paymentFee * 2 - 50;
-      const hasDuplicate =
-        isDuplicateAdmin || isDuplicateService || isDuplicatePayment;
+      const classification = classifyL2FeeAnomaly({
+        expected,
+        actual: {
+          adminFee: order.adminFee,
+          serviceFee: order.serviceFee,
+          paymentFee: order.paymentFee,
+        },
+      });
 
-      if (feeDiff >= 1000 || hasDuplicate) {
-        const duplicateComponents = [
-          isDuplicateAdmin ? "admin_fee" : null,
-          isDuplicateService ? "service_fee" : null,
-          isDuplicatePayment ? "payment_fee" : null,
-        ].filter(Boolean);
+      if (
+        feeDiff >= 1000 ||
+        (feeDiff > DUPLICATE_FEE_TOLERANCE &&
+          classification.duplicateComponents.length > 0)
+      ) {
+        const lossAmount = Math.max(0, feeDiff);
+        const dupLabels = classification.duplicateComponents.map(
+          (c) => `${c}_fee`,
+        );
+        const overLabels = classification.overchargedComponents.map(
+          (c) => `${c}_fee`,
+        );
 
         candidates.push({
           candidateId: nextId("L2"),
           category: "L2",
-          subtype: hasDuplicate ? "duplicate_platform_fee" : "fee_overcharge",
+          subtype: classification.subtype,
           orderId: order.orderId,
           returnId: null,
           channel,
           sku: order.sku,
           expectedAmount: expected.totalFees,
           actualAmount: actualTotalFees,
-          estimatedLoss: Math.max(0, feeDiff),
-          summary: hasDuplicate
-            ? `Potongan ganda terdeteksi (${duplicateComponents.join(", ")}), selisih Rp${feeDiff.toLocaleString("id-ID")}`
-            : `Total potongan biaya Rp${actualTotalFees.toLocaleString("id-ID")} melebihi tarif seharusnya Rp${expected.totalFees.toLocaleString("id-ID")}`,
+          estimatedLoss: lossAmount,
+          claimable: true,
+          summary: classification.isPureDuplicate
+            ? `Potongan ganda terdeteksi (${dupLabels.join(", ")}), selisih Rp${lossAmount.toLocaleString("id-ID")}`
+            : `Potongan biaya berlebih (${overLabels.join(", ") || "total"}): Rp${actualTotalFees.toLocaleString("id-ID")} melebihi tarif seharusnya Rp${expected.totalFees.toLocaleString("id-ID")}`,
           details: {
             itemTotal,
             expected,
@@ -253,7 +315,9 @@ export function runDeterministicPrescreening(params: {
               paymentFee: order.paymentFee,
               totalFees: actualTotalFees,
             },
-            duplicateComponents,
+            componentDiffs: classification.componentDiffs,
+            duplicateComponents: dupLabels,
+            overchargedComponents: overLabels,
           },
         });
       }
@@ -275,28 +339,40 @@ export function runDeterministicPrescreening(params: {
         shippingSellerBear;
 
       if (order.settlementAmount === null) {
-        const daysSinceCompleted = order.completedDate
-          ? diffDays(order.completedDate, referenceDate)
-          : 0;
-        if (daysSinceCompleted > 5) {
-          candidates.push({
-            candidateId: nextId("L4"),
-            category: "L4",
-            subtype: "missing_settlement",
-            orderId: order.orderId,
-            returnId: null,
-            channel,
-            sku: order.sku,
-            expectedAmount: expectedSettlementFromCharged,
-            actualAmount: 0,
-            estimatedLoss: expectedSettlementFromCharged,
-            summary: `Pesanan selesai ${daysSinceCompleted} hari lalu (${order.completedDate}) tanpa baris pencairan settlement`,
-            details: {
-              completedDate: order.completedDate,
-              daysSinceCompleted,
-              expectedSettlement: expectedSettlementFromCharged,
-            },
-          });
+        if (order.completedDate) {
+          const daysSinceCompleted = diffIsoDays(
+            order.completedDate,
+            referenceDate,
+          );
+          if (daysSinceCompleted === null) {
+            dataWarnings.push({
+              code: "malformed_date",
+              orderId: order.orderId,
+              returnId: null,
+              message: `Format completed_date '${order.completedDate}' pada order '${order.orderId}' tidak valid.`,
+              details: { field: "completed_date", value: order.completedDate },
+            });
+          } else if (daysSinceCompleted > 5 && expectedSettlementFromCharged > 0) {
+            candidates.push({
+              candidateId: nextId("L4"),
+              category: "L4",
+              subtype: "missing_settlement",
+              orderId: order.orderId,
+              returnId: null,
+              channel,
+              sku: order.sku,
+              expectedAmount: expectedSettlementFromCharged,
+              actualAmount: 0,
+              estimatedLoss: expectedSettlementFromCharged,
+              claimable: true,
+              summary: `Pesanan selesai ${daysSinceCompleted} hari lalu (${order.completedDate}) tanpa baris pencairan settlement`,
+              details: {
+                completedDate: order.completedDate,
+                daysSinceCompleted,
+                expectedSettlement: expectedSettlementFromCharged,
+              },
+            });
+          }
         }
       } else {
         const shortfall = expectedSettlementFromCharged - order.settlementAmount;
@@ -312,6 +388,7 @@ export function runDeterministicPrescreening(params: {
             expectedAmount: expectedSettlementFromCharged,
             actualAmount: order.settlementAmount,
             estimatedLoss: shortfall,
+            claimable: true,
             summary: `Nominal settlement cair kurang Rp${shortfall.toLocaleString("id-ID")} tanpa komponen potongan penjelas`,
             details: {
               settlementDate: order.settlementDate,
@@ -330,13 +407,36 @@ export function runDeterministicPrescreening(params: {
   // -------------------------------------------------------------------------
   for (const ret of params.returns) {
     const order = orderMap.get(ret.orderId);
-    const channel = (order?.channel ?? "shopee") as Channel;
-    const sku = order?.sku ?? "UNKNOWN";
+    if (!order) {
+      dataWarnings.push({
+        code: "orphan_return",
+        orderId: ret.orderId,
+        returnId: ret.returnId,
+        message: `Retur '${ret.returnId}' merujuk order '${ret.orderId}' yang tidak ditemukan pada batch ini.`,
+        details: {
+          status: ret.status,
+          refundAmount: ret.refundAmount,
+          requestDate: ret.requestDate,
+        },
+      });
+      continue;
+    }
+
+    const channel = order.channel as Channel;
+    const sku = order.sku;
 
     // L3a: REFUNDED > 7 hari namun barang belum diterima gudang
     if (ret.status === "REFUNDED" && !ret.warehouseReceivedAt && ret.refundedAt) {
-      const daysSinceRefund = diffDays(ret.refundedAt, referenceDate);
-      if (daysSinceRefund > 7) {
+      const daysSinceRefund = diffIsoDays(ret.refundedAt, referenceDate);
+      if (daysSinceRefund === null) {
+        dataWarnings.push({
+          code: "malformed_date",
+          orderId: ret.orderId,
+          returnId: ret.returnId,
+          message: `Format refunded_at '${ret.refundedAt}' pada retur '${ret.returnId}' tidak valid.`,
+          details: { field: "refunded_at", value: ret.refundedAt },
+        });
+      } else if (daysSinceRefund > 7) {
         candidates.push({
           candidateId: nextId("L3"),
           category: "L3",
@@ -348,6 +448,7 @@ export function runDeterministicPrescreening(params: {
           expectedAmount: ret.refundAmount,
           actualAmount: 0,
           estimatedLoss: ret.refundAmount,
+          claimable: true,
           summary: `Retur ${ret.returnId} sudah direfund ${daysSinceRefund} hari lalu namun barang belum kembali ke gudang`,
           details: {
             refundedAt: ret.refundedAt,
@@ -376,6 +477,7 @@ export function runDeterministicPrescreening(params: {
         expectedAmount: ret.refundAmount,
         actualAmount: 0,
         estimatedLoss: ret.refundAmount,
+        claimable: true,
         summary: `Retur ${ret.returnId} sudah direfund dengan bukti '${ret.buyerEvidence}' dan kondisi gudang '${ret.conditionOnReceipt ?? "N/A"}'`,
         details: {
           reason: ret.reason,
@@ -390,10 +492,29 @@ export function runDeterministicPrescreening(params: {
 
     // L3c: Request retur pending (REQUESTED) yang di luar batas 7 hari atau bukti lemah
     if (ret.status === "REQUESTED") {
-      const daysAfterComplete = order?.completedDate
-        ? diffDays(order.completedDate, ret.requestDate)
-        : 0;
-      const outOfWindow = daysAfterComplete > 7;
+      let daysAfterComplete: number | null = null;
+      if (!isValidIsoDate(ret.requestDate)) {
+        dataWarnings.push({
+          code: "malformed_date",
+          orderId: ret.orderId,
+          returnId: ret.returnId,
+          message: `Format request_date '${ret.requestDate}' pada retur '${ret.returnId}' tidak valid.`,
+          details: { field: "request_date", value: ret.requestDate },
+        });
+      } else if (order.completedDate) {
+        daysAfterComplete = diffIsoDays(order.completedDate, ret.requestDate);
+        if (daysAfterComplete === null) {
+          dataWarnings.push({
+            code: "malformed_date",
+            orderId: ret.orderId,
+            returnId: ret.returnId,
+            message: `Format completed_date '${order.completedDate}' pada order '${order.orderId}' tidak valid.`,
+            details: { field: "completed_date", value: order.completedDate },
+          });
+        }
+      }
+
+      const outOfWindow = daysAfterComplete !== null && daysAfterComplete > 7;
       const weakEvidence =
         ret.buyerEvidence === "none" || ret.reason === "changed_mind";
 
@@ -411,10 +532,11 @@ export function runDeterministicPrescreening(params: {
           expectedAmount: ret.refundAmount,
           actualAmount: 0,
           estimatedLoss: ret.refundAmount,
+          claimable: false,
           summary: `Permintaan retur pending ${ret.returnId} (${ret.reason}, bukti: ${ret.buyerEvidence}${outOfWindow ? `, ${daysAfterComplete} hari pasca selesai` : ""})`,
           details: {
             requestDate: ret.requestDate,
-            completedDate: order?.completedDate ?? null,
+            completedDate: order.completedDate,
             daysAfterComplete,
             outOfWindow,
             reason: ret.reason,
@@ -433,9 +555,16 @@ export function runDeterministicPrescreening(params: {
     L4: 0,
   };
   let totalEstimatedLoss = 0;
+  let totalClaimableLoss = 0;
+  let totalPendingReturnExposure = 0;
   for (const c of candidates) {
     byCategory[c.category] += 1;
     totalEstimatedLoss += c.estimatedLoss;
+    if (c.claimable) {
+      totalClaimableLoss += c.estimatedLoss;
+    } else {
+      totalPendingReturnExposure += c.estimatedLoss;
+    }
   }
 
   return {
@@ -445,8 +574,11 @@ export function runDeterministicPrescreening(params: {
     totalReturns: params.returns.length,
     totalCandidates: candidates.length,
     totalEstimatedLoss,
+    totalClaimableLoss,
+    totalPendingReturnExposure,
     byCategory,
     candidates,
+    dataWarnings,
   };
 }
 
@@ -455,14 +587,33 @@ export async function prescreenBatchFromDb(
   batchId: string,
   referenceDate?: string,
 ): Promise<CandidatesResponse> {
-  const [batchOrders, batchReturns, allSkus, allFeeRules, allCourierRules] =
-    await Promise.all([
-      db.select().from(orders).where(eq(orders.batchId, batchId)),
-      db.select().from(returns).where(eq(returns.batchId, batchId)),
-      db.select().from(skuMaster),
-      db.select().from(feeRules),
-      db.select().from(courierRules),
-    ]);
+  const [
+    batchRows,
+    batchOrders,
+    batchReturns,
+    allSkus,
+    allFeeRules,
+    allCourierRules,
+  ] = await Promise.all([
+    db
+      .select({ source: importBatches.source })
+      .from(importBatches)
+      .where(eq(importBatches.id, batchId))
+      .limit(1),
+    db.select().from(orders).where(eq(orders.batchId, batchId)),
+    db.select().from(returns).where(eq(returns.batchId, batchId)),
+    db.select().from(skuMaster),
+    db.select().from(feeRules),
+    db.select().from(courierRules),
+  ]);
+
+  const trimmedRef = referenceDate?.trim();
+  const effectiveReferenceDate =
+    trimmedRef && trimmedRef.length > 0
+      ? trimmedRef
+      : batchRows[0]?.source === "demo"
+        ? DEMO_DATASET_REFERENCE_DATE
+        : todayIsoDateUtc();
 
   return runDeterministicPrescreening({
     batchId,
@@ -471,6 +622,6 @@ export async function prescreenBatchFromDb(
     skus: allSkus,
     feeRules: allFeeRules,
     courierRules: allCourierRules,
-    referenceDate,
+    referenceDate: effectiveReferenceDate,
   });
 }

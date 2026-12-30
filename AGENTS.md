@@ -7,7 +7,7 @@ description: Project-wide engineering, agentic safety, Cloudflare Workers, and c
 ## 1. Project Context & Source of Truth
 - **Product:** Settleprofit - *E-Commerce Profit Leak & Dispute Agent* for Tech League 2026 (Software Development, GDGoC IPB University).
 - **Primary Spec:** Always check `docs/PRD.md` before designing schemas, endpoints, agent tools, or UI flows. Do not invent features outside the MVP scope in `docs/PRD.md` unless explicitly requested.
-- **Deadline:** Code Freeze is **6 Januari 2027, 23.59 WIB**. Prioritize working, testable end-to-end MVP features (`F-01` to `F-14`) over premature polish.
+- **Deadline:** Code Freeze is **6 Januari 2027, 23.59 WIB**. Prioritize working, testable end-to-end MVP features (`F-01` to `F-17`, with core priority `F-01` to `F-14` per `docs/PRD.md`) over premature polish.
 
 ## 2. Architecture & Folder Boundaries
 - `src/client/` — React 19 + Vite + Tailwind CSS v4 frontend. No direct DB or secret access.

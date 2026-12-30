@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import Papa from "papaparse";
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import type { Env } from "../types";
 import {
   LeakageCategoryEnum,
   OrderCsvRowSchema,
   ReturnCsvRowSchema,
+  isValidIsoDate,
+  isValidPeriod,
   type CsvRowError,
   type ImportBatchSummary,
   type ImportCsvResponse,
@@ -13,12 +15,17 @@ import {
   type ReturnCsvRow,
 } from "../../shared/types";
 import { getDb } from "../db";
-import { importBatches, orders, returns } from "../db/schema";
+import { importBatches, returns } from "../db/schema";
+import {
+  insertImportBatchWithRows,
+  writeAuditLog,
+} from "../db/seed-service";
 import { DEMO_STORE } from "../db/seed-data";
-import { ensureMasterDataSeeded, writeAuditLog } from "../db/seed-service";
 import { prescreenBatchFromDb } from "../services/prescreening";
 
 const MAX_CSV_ROWS = 500;
+const MAX_CSV_BYTES = 1 * 1024 * 1024; // 1 MB per uploaded CSV file
+const MAX_MULTIPART_BYTES = MAX_CSV_BYTES * 2 + 256 * 1024;
 
 function normalizeEmptyToNull(
   row: Record<string, unknown>,
@@ -26,7 +33,12 @@ function normalizeEmptyToNull(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...row };
   for (const key of nullableKeys) {
-    if (out[key] === "" || out[key] === undefined) {
+    const val = out[key];
+    if (
+      val === "" ||
+      val === undefined ||
+      (typeof val === "string" && val.trim() === "")
+    ) {
       out[key] = null;
     }
   }
@@ -38,7 +50,9 @@ function isUploadedFile(value: unknown): value is File {
     value !== null &&
     typeof value === "object" &&
     "text" in value &&
-    typeof (value as File).text === "function"
+    typeof (value as File).text === "function" &&
+    "size" in value &&
+    typeof (value as File).size === "number"
   );
 }
 
@@ -46,17 +60,28 @@ export const importRoutes = new Hono<{ Bindings: Env }>();
 
 importRoutes.get("/api/imports", async (c) => {
   const db = getDb(c.env.DB);
-  const batches = await db
-    .select()
-    .from(importBatches)
-    .orderBy(desc(importBatches.createdAt));
+  const storeId = DEMO_STORE.id;
 
-  const allReturns = await db
-    .select({ batchId: returns.batchId })
-    .from(returns);
+  const [batches, returnCountRows] = await Promise.all([
+    db
+      .select()
+      .from(importBatches)
+      .where(eq(importBatches.storeId, storeId))
+      .orderBy(desc(importBatches.createdAt)),
+    db
+      .select({
+        batchId: returns.batchId,
+        total: count(),
+      })
+      .from(returns)
+      .innerJoin(importBatches, eq(returns.batchId, importBatches.id))
+      .where(eq(importBatches.storeId, storeId))
+      .groupBy(returns.batchId),
+  ]);
+
   const returnCounts = new Map<string, number>();
-  for (const r of allReturns) {
-    returnCounts.set(r.batchId, (returnCounts.get(r.batchId) ?? 0) + 1);
+  for (const row of returnCountRows) {
+    returnCounts.set(row.batchId, row.total);
   }
 
   const summaries: ImportBatchSummary[] = batches.map((b) => ({
@@ -74,9 +99,33 @@ importRoutes.get("/api/imports", async (c) => {
 
 importRoutes.post("/api/imports/csv", async (c) => {
   const db = getDb(c.env.DB);
-  await ensureMasterDataSeeded(db);
+  const storeId = DEMO_STORE.id;
 
-  const formData = await c.req.formData();
+  const contentLengthHeader = c.req.header("content-length");
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+      return c.json(
+        {
+          error: "Ukuran total unggahan melebihi batas maksimal.",
+          rowErrors: [],
+        },
+        413,
+      );
+    }
+  }
+
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) {
+    return c.json(
+      {
+        error: "Permintaan harus menggunakan multipart/form-data dengan berkas CSV.",
+        rowErrors: [],
+      },
+      400,
+    );
+  }
+
   const ordersFile: unknown = formData.get("orders");
   const returnsFile: unknown = formData.get("returns");
   const periodInput: unknown = formData.get("period");
@@ -91,14 +140,55 @@ importRoutes.post("/api/imports/csv", async (c) => {
     );
   }
 
+  if (ordersFile.size === 0) {
+    return c.json(
+      { error: "Berkas CSV pesanan kosong.", rowErrors: [] },
+      400,
+    );
+  }
+
+  if (ordersFile.size > MAX_CSV_BYTES) {
+    return c.json(
+      {
+        error: `Ukuran berkas CSV pesanan melebihi batas maksimal ${MAX_CSV_BYTES / (1024 * 1024)} MB.`,
+        rowErrors: [],
+      },
+      413,
+    );
+  }
+
+  if (isUploadedFile(returnsFile) && returnsFile.size > MAX_CSV_BYTES) {
+    return c.json(
+      {
+        error: `Ukuran berkas CSV retur melebihi batas maksimal ${MAX_CSV_BYTES / (1024 * 1024)} MB.`,
+        rowErrors: [],
+      },
+      413,
+    );
+  }
+
+  if (
+    typeof periodInput === "string" &&
+    periodInput.trim().length > 0 &&
+    !isValidPeriod(periodInput.trim())
+  ) {
+    return c.json(
+      {
+        error: `Format periode '${periodInput.trim()}' tidak valid. Gunakan format YYYY-MM.`,
+        rowErrors: [],
+      },
+      400,
+    );
+  }
+
   const ordersText = await ordersFile.text();
   const parsedOrders = Papa.parse<Record<string, unknown>>(ordersText, {
     header: true,
-    skipEmptyLines: true,
+    skipEmptyLines: "greedy",
     transformHeader: (h) => h.trim(),
   });
 
-  if (parsedOrders.data.length === 0) {
+  if (parsedOrders.data.length === 0 && parsedOrders.errors.length === 0) {
     return c.json(
       { error: "Berkas CSV pesanan kosong.", rowErrors: [] },
       400,
@@ -117,8 +207,19 @@ importRoutes.post("/api/imports/csv", async (c) => {
   const rowErrors: CsvRowError[] = [];
   const validOrders: OrderCsvRow[] = [];
   const validReturns: ReturnCsvRow[] = [];
+  const seenOrderIds = new Set<string>();
+  const seenReturnIds = new Set<string>();
+
+  for (const err of parsedOrders.errors) {
+    rowErrors.push({
+      file: "orders",
+      row: typeof err.row === "number" ? err.row + 2 : 1,
+      message: `Kesalahan parsing CSV (${err.code}): ${err.message}`,
+    });
+  }
 
   parsedOrders.data.forEach((raw, idx) => {
+    const rowNum = idx + 2; // 1-indexed + header
     const normalized = normalizeEmptyToNull(raw, [
       "completed_date",
       "settlement_amount",
@@ -128,21 +229,30 @@ importRoutes.post("/api/imports/csv", async (c) => {
     if (!res.success) {
       rowErrors.push({
         file: "orders",
-        row: idx + 2, // 1-indexed + header
+        row: rowNum,
         message: res.error.issues
           .map((i) => `${i.path.join(".")}: ${i.message}`)
           .join("; "),
       });
-    } else {
-      validOrders.push(res.data);
+      return;
     }
+    if (seenOrderIds.has(res.data.order_id)) {
+      rowErrors.push({
+        file: "orders",
+        row: rowNum,
+        message: `order_id '${res.data.order_id}' duplikat di dalam berkas pesanan.`,
+      });
+      return;
+    }
+    seenOrderIds.add(res.data.order_id);
+    validOrders.push(res.data);
   });
 
   if (isUploadedFile(returnsFile) && returnsFile.size > 0) {
     const returnsText = await returnsFile.text();
     const parsedReturns = Papa.parse<Record<string, unknown>>(returnsText, {
       header: true,
-      skipEmptyLines: true,
+      skipEmptyLines: "greedy",
       transformHeader: (h) => h.trim(),
     });
 
@@ -156,7 +266,16 @@ importRoutes.post("/api/imports/csv", async (c) => {
       );
     }
 
+    for (const err of parsedReturns.errors) {
+      rowErrors.push({
+        file: "returns",
+        row: typeof err.row === "number" ? err.row + 2 : 1,
+        message: `Kesalahan parsing CSV (${err.code}): ${err.message}`,
+      });
+    }
+
     parsedReturns.data.forEach((raw, idx) => {
+      const rowNum = idx + 2;
       const normalized = normalizeEmptyToNull(raw, [
         "refunded_at",
         "warehouse_received_at",
@@ -166,14 +285,23 @@ importRoutes.post("/api/imports/csv", async (c) => {
       if (!res.success) {
         rowErrors.push({
           file: "returns",
-          row: idx + 2,
+          row: rowNum,
           message: res.error.issues
             .map((i) => `${i.path.join(".")}: ${i.message}`)
             .join("; "),
         });
-      } else {
-        validReturns.push(res.data);
+        return;
       }
+      if (seenReturnIds.has(res.data.return_id)) {
+        rowErrors.push({
+          file: "returns",
+          row: rowNum,
+          message: `return_id '${res.data.return_id}' duplikat di dalam berkas retur.`,
+        });
+        return;
+      }
+      seenReturnIds.add(res.data.return_id);
+      validReturns.push(res.data);
     });
   }
 
@@ -195,65 +323,15 @@ importRoutes.post("/api/imports/csv", async (c) => {
   const batchId = `batch_csv_${crypto.randomUUID().slice(0, 8)}`;
   const createdAt = new Date().toISOString();
 
-  await db.insert(importBatches).values({
-    id: batchId,
-    storeId: DEMO_STORE.id,
+  await insertImportBatchWithRows(db, {
+    batchId,
+    storeId,
     source: "csv",
     period,
-    rowCount: validOrders.length,
     createdAt,
+    orders: validOrders,
+    returns: validReturns,
   });
-
-  // Chunk inserts to stay under D1's 100 bind-parameter limit
-  const orderChunkSize = 4;
-  for (let i = 0; i < validOrders.length; i += orderChunkSize) {
-    const chunk = validOrders.slice(i, i + orderChunkSize);
-    await db.insert(orders).values(
-      chunk.map((o) => ({
-        batchId,
-        orderId: o.order_id,
-        channel: o.channel,
-        orderDate: o.order_date,
-        completedDate: o.completed_date ?? null,
-        status: o.status,
-        sku: o.sku,
-        qty: o.qty,
-        itemPrice: o.item_price,
-        sellerVoucher: o.seller_voucher,
-        adminFee: o.admin_fee,
-        serviceFee: o.service_fee,
-        paymentFee: o.payment_fee,
-        courier: o.courier,
-        awb: o.awb,
-        chargedWeightG: o.charged_weight_g,
-        shippingFeeCharged: o.shipping_fee_charged,
-        buyerPaidShipping: o.buyer_paid_shipping,
-        settlementAmount: o.settlement_amount ?? null,
-        settlementDate: o.settlement_date ?? null,
-      })),
-    );
-  }
-
-  const returnChunkSize = 6;
-  for (let i = 0; i < validReturns.length; i += returnChunkSize) {
-    const chunk = validReturns.slice(i, i + returnChunkSize);
-    await db.insert(returns).values(
-      chunk.map((r) => ({
-        batchId,
-        returnId: r.return_id,
-        orderId: r.order_id,
-        requestDate: r.request_date,
-        reason: r.reason,
-        reasonText: r.reason_text,
-        buyerEvidence: r.buyer_evidence,
-        refundAmount: r.refund_amount,
-        status: r.status,
-        refundedAt: r.refunded_at ?? null,
-        warehouseReceivedAt: r.warehouse_received_at ?? null,
-        conditionOnReceipt: r.condition_on_receipt ?? null,
-      })),
-    );
-  }
 
   await writeAuditLog(db, {
     actor: "user",
@@ -261,6 +339,7 @@ importRoutes.post("/api/imports/csv", async (c) => {
     refType: "import_batch",
     refId: batchId,
     after: {
+      storeId,
       period,
       orderCount: validOrders.length,
       returnCount: validReturns.length,
@@ -269,7 +348,7 @@ importRoutes.post("/api/imports/csv", async (c) => {
 
   const response: ImportCsvResponse = {
     batchId,
-    storeId: DEMO_STORE.id,
+    storeId,
     source: "csv",
     period,
     orderCount: validOrders.length,
@@ -281,21 +360,31 @@ importRoutes.post("/api/imports/csv", async (c) => {
 
 importRoutes.get("/api/imports/:batchId/candidates", async (c) => {
   const db = getDb(c.env.DB);
+  const storeId = DEMO_STORE.id;
   const batchId = c.req.param("batchId");
   const categoryParam = c.req.query("category");
-  const referenceDate = c.req.query("referenceDate");
+  const referenceDate = c.req.query("referenceDate")?.trim();
+
+  if (referenceDate && !isValidIsoDate(referenceDate)) {
+    return c.json(
+      {
+        error: `Parameter referenceDate '${referenceDate}' tidak valid. Gunakan format YYYY-MM-DD.`,
+      },
+      400,
+    );
+  }
 
   const existing = await db
-    .select()
+    .select({ id: importBatches.id })
     .from(importBatches)
-    .where(eq(importBatches.id, batchId))
+    .where(and(eq(importBatches.id, batchId), eq(importBatches.storeId, storeId)))
     .limit(1);
 
   if (existing.length === 0) {
     return c.json({ error: `Batch '${batchId}' tidak ditemukan.` }, 404);
   }
 
-  const result = await prescreenBatchFromDb(db, batchId, referenceDate);
+  const result = await prescreenBatchFromDb(db, batchId, referenceDate || undefined);
 
   if (categoryParam) {
     const parsedCat = LeakageCategoryEnum.safeParse(categoryParam);
@@ -308,10 +397,23 @@ importRoutes.get("/api/imports/:batchId/candidates", async (c) => {
     const filtered = result.candidates.filter(
       (item) => item.category === parsedCat.data,
     );
+    const totalEstimatedLoss = filtered.reduce(
+      (s, item) => s + item.estimatedLoss,
+      0,
+    );
+    const totalClaimableLoss = filtered
+      .filter((item) => item.claimable)
+      .reduce((s, item) => s + item.estimatedLoss, 0);
+    const totalPendingReturnExposure = filtered
+      .filter((item) => !item.claimable)
+      .reduce((s, item) => s + item.estimatedLoss, 0);
+
     return c.json({
       ...result,
       totalCandidates: filtered.length,
-      totalEstimatedLoss: filtered.reduce((s, item) => s + item.estimatedLoss, 0),
+      totalEstimatedLoss,
+      totalClaimableLoss,
+      totalPendingReturnExposure,
       candidates: filtered,
     });
   }

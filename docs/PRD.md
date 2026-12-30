@@ -426,7 +426,7 @@ Alur utama: Landing → Coba Demo → Import (Muat Dataset Demo) → Audit Run �
 |---|---|
 | Implementasi Agen AI & Kolaborasi Manusia (25%) | Plan + tool calling nyata (bagian 8.4), approval gate untuk semua aksi berisiko, Modify, Reject + re-plan, eksekutor terpisah dari LLM |
 | Fungsionalitas & Kualitas Teknis (20%) | Alur end-to-end, dataset demo, reset data, README 9 bagian, error handling dan retry |
-| Identifikasi Masalah & Nilai Solusi (20%) | Satu ICP jelas (bagian 3), hipotesis tervalidasi wawancara, keunggulan dibanding cek Excel manual |
+| Identifikasi Masalah & Nilai Solusi (20%) | Satu ICP jelas (bagian 3), validasi berbasis studi kebijakan resmi, data publik (IEEE), serta uji komparatif manual vs Settleprofit (bagian 2.2), keunggulan dibanding cek Excel manual |
 | Arsitektur Sistem (15%) | Workers + D1 + Hono, adapter CSV, sandbox API, state run tersimpan, diagram bagian 8.2 |
 | UI/UX & Poster (10%) | Live trace, approval card yang jelas, dashboard ringkas |
 | Dampak & Keberlanjutan (10%) | Rupiah terklaim per toko, roadmap ke Open API resmi |
@@ -435,7 +435,7 @@ Alur utama: Landing → Coba Demo → Import (Muat Dataset Demo) → Audit Run �
 
 ## 15. Rencana Kerja (26 Desember 2026 – 6 Januari 2027)
 
-| Tanggal | Target | Pemilik (isi nama) |
+| Tanggal | Target | Peran |
 |---|---|---|
 | 26–27 Des | Skema D1 + migrasi, seed SKU/fee/courier rules, generator dataset demo + ground truth | Backend |
 | 27–28 Des | Import CSV + pre-screening L1–L4 + endpoint sandbox | Backend |

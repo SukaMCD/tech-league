@@ -1,5 +1,34 @@
 import { z } from "zod";
 
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function isValidIsoDate(value: string): boolean {
+  const match = ISO_DATE_RE.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+export function isValidPeriod(value: string): boolean {
+  return PERIOD_RE.test(value);
+}
+
+export const IsoDateSchema = z
+  .string()
+  .refine(isValidIsoDate, "Format tanggal harus YYYY-MM-DD yang valid");
+
+export const PeriodSchema = z
+  .string()
+  .refine(isValidPeriod, "Format periode harus YYYY-MM yang valid");
+
 export const ChannelEnum = z.enum(["shopee", "tokopedia", "tiktok"]);
 export type Channel = z.infer<typeof ChannelEnum>;
 
@@ -85,40 +114,55 @@ export type DisputeTicketStatus = z.infer<typeof DisputeTicketStatusEnum>;
 export const AuditActorEnum = z.enum(["agent", "user", "system"]);
 export type AuditActor = z.infer<typeof AuditActorEnum>;
 
+const RequiredPositiveIntSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.coerce.number().int().positive(),
+);
+
+const RequiredNonNegativeIntSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.coerce.number().int().nonnegative(),
+);
+
+const DefaultZeroIntSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.coerce.number().int().nonnegative().default(0),
+);
+
 export const OrderCsvRowSchema = z.object({
-  order_id: z.string().min(1),
+  order_id: z.string().trim().min(1),
   channel: ChannelEnum,
-  order_date: z.string().min(1),
-  completed_date: z.string().nullable().optional(),
+  order_date: IsoDateSchema,
+  completed_date: IsoDateSchema.nullable().optional(),
   status: OrderStatusEnum,
-  sku: z.string().min(1),
-  qty: z.coerce.number().int().positive(),
-  item_price: z.coerce.number().int().nonnegative(),
-  seller_voucher: z.coerce.number().int().nonnegative().default(0),
-  admin_fee: z.coerce.number().int().nonnegative().default(0),
-  service_fee: z.coerce.number().int().nonnegative().default(0),
-  payment_fee: z.coerce.number().int().nonnegative().default(0),
-  courier: z.string().min(1),
-  awb: z.string().min(1),
-  charged_weight_g: z.coerce.number().int().nonnegative(),
-  shipping_fee_charged: z.coerce.number().int().nonnegative(),
-  buyer_paid_shipping: z.coerce.number().int().nonnegative().default(0),
+  sku: z.string().trim().min(1),
+  qty: RequiredPositiveIntSchema,
+  item_price: RequiredNonNegativeIntSchema,
+  seller_voucher: DefaultZeroIntSchema,
+  admin_fee: DefaultZeroIntSchema,
+  service_fee: DefaultZeroIntSchema,
+  payment_fee: DefaultZeroIntSchema,
+  courier: z.string().trim().min(1),
+  awb: z.string().trim().min(1),
+  charged_weight_g: RequiredNonNegativeIntSchema,
+  shipping_fee_charged: RequiredNonNegativeIntSchema,
+  buyer_paid_shipping: DefaultZeroIntSchema,
   settlement_amount: z.coerce.number().int().nullable().optional(),
-  settlement_date: z.string().nullable().optional(),
+  settlement_date: IsoDateSchema.nullable().optional(),
 });
 export type OrderCsvRow = z.infer<typeof OrderCsvRowSchema>;
 
 export const ReturnCsvRowSchema = z.object({
-  return_id: z.string().min(1),
-  order_id: z.string().min(1),
-  request_date: z.string().min(1),
+  return_id: z.string().trim().min(1),
+  order_id: z.string().trim().min(1),
+  request_date: IsoDateSchema,
   reason: ReturnReasonEnum,
   reason_text: z.string().default(""),
   buyer_evidence: BuyerEvidenceEnum,
-  refund_amount: z.coerce.number().int().nonnegative(),
+  refund_amount: RequiredNonNegativeIntSchema,
   status: ReturnStatusEnum,
-  refunded_at: z.string().nullable().optional(),
-  warehouse_received_at: z.string().nullable().optional(),
+  refunded_at: IsoDateSchema.nullable().optional(),
+  warehouse_received_at: IsoDateSchema.nullable().optional(),
   condition_on_receipt: ReceiptConditionEnum.nullable().optional(),
 });
 export type ReturnCsvRow = z.infer<typeof ReturnCsvRowSchema>;
@@ -208,6 +252,14 @@ export interface ImportCsvResponse {
   createdAt: string;
 }
 
+export interface PrescreenDataWarning {
+  code: "orphan_return" | "malformed_date";
+  orderId: string;
+  returnId: string | null;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
 export interface CandidateCase {
   candidateId: string;
   category: LeakageCategory;
@@ -219,6 +271,7 @@ export interface CandidateCase {
   expectedAmount: number;
   actualAmount: number;
   estimatedLoss: number;
+  claimable: boolean;
   summary: string;
   details: Record<string, unknown>;
 }
@@ -230,8 +283,11 @@ export interface CandidatesResponse {
   totalReturns: number;
   totalCandidates: number;
   totalEstimatedLoss: number;
+  totalClaimableLoss: number;
+  totalPendingReturnExposure: number;
   byCategory: Record<LeakageCategory, number>;
   candidates: CandidateCase[];
+  dataWarnings: PrescreenDataWarning[];
 }
 
 export const SandboxDisputeRequestSchema = z.object({
@@ -287,7 +343,7 @@ export interface RateLimitInfo {
 export const SandboxReturnDecisionSchema = z.object({
   decision: z.enum(["accept", "reject"]),
   note: z.string().optional(),
-  caseId: z.string().optional(),
+  caseId: z.string().min(1).optional(),
 });
 export type SandboxReturnDecisionRequest = z.infer<
   typeof SandboxReturnDecisionSchema

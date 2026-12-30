@@ -1,5 +1,6 @@
 import { count } from "drizzle-orm";
-import type { AuditActor } from "../../shared/types";
+import type { BatchItem } from "drizzle-orm/batch";
+import type { AuditActor, OrderCsvRow, ReturnCsvRow } from "../../shared/types";
 import type { getDb } from "./index";
 import {
   agentSteps,
@@ -151,72 +152,105 @@ export async function resetDemoDatabase(db: AppDb) {
   };
 }
 
-export async function loadDemoBatch(db: AppDb) {
+export async function insertImportBatchWithRows(
+  db: AppDb,
+  params: {
+    batchId: string;
+    storeId: string;
+    source: "csv" | "demo";
+    period: string;
+    createdAt: string;
+    orders: OrderCsvRow[];
+    returns: ReturnCsvRow[];
+  },
+) {
+  const insertBatchStmt = db.insert(importBatches).values({
+    id: params.batchId,
+    storeId: params.storeId,
+    source: params.source,
+    period: params.period,
+    rowCount: params.orders.length,
+    createdAt: params.createdAt,
+  });
+
+  // Chunk inserts to stay under Cloudflare D1's 100 bind-parameter limit per statement
+  const chunkStmts: BatchItem<"sqlite">[] = [];
+  const orderChunkSize = 4;
+  for (let i = 0; i < params.orders.length; i += orderChunkSize) {
+    const chunk = params.orders.slice(i, i + orderChunkSize);
+    chunkStmts.push(
+      db.insert(orders).values(
+        chunk.map((o) => ({
+          batchId: params.batchId,
+          orderId: o.order_id,
+          channel: o.channel,
+          orderDate: o.order_date,
+          completedDate: o.completed_date ?? null,
+          status: o.status,
+          sku: o.sku,
+          qty: o.qty,
+          itemPrice: o.item_price,
+          sellerVoucher: o.seller_voucher,
+          adminFee: o.admin_fee,
+          serviceFee: o.service_fee,
+          paymentFee: o.payment_fee,
+          courier: o.courier,
+          awb: o.awb,
+          chargedWeightG: o.charged_weight_g,
+          shippingFeeCharged: o.shipping_fee_charged,
+          buyerPaidShipping: o.buyer_paid_shipping,
+          settlementAmount: o.settlement_amount ?? null,
+          settlementDate: o.settlement_date ?? null,
+        })),
+      ),
+    );
+  }
+
+  const returnChunkSize = 6;
+  for (let i = 0; i < params.returns.length; i += returnChunkSize) {
+    const chunk = params.returns.slice(i, i + returnChunkSize);
+    chunkStmts.push(
+      db.insert(returns).values(
+        chunk.map((r) => ({
+          batchId: params.batchId,
+          returnId: r.return_id,
+          orderId: r.order_id,
+          requestDate: r.request_date,
+          reason: r.reason,
+          reasonText: r.reason_text,
+          buyerEvidence: r.buyer_evidence,
+          refundAmount: r.refund_amount,
+          status: r.status,
+          refundedAt: r.refunded_at ?? null,
+          warehouseReceivedAt: r.warehouse_received_at ?? null,
+          conditionOnReceipt: r.condition_on_receipt ?? null,
+        })),
+      ),
+    );
+  }
+
+  await db.batch([insertBatchStmt, ...chunkStmts]);
+}
+
+export async function loadDemoBatch(
+  db: AppDb,
+  storeId: string = DEMO_STORE.id,
+) {
   await ensureMasterDataSeeded(db);
 
   const { orders: demoOrders, returns: demoReturns } = generateDemoDataset();
   const batchId = `batch_demo_${crypto.randomUUID().slice(0, 8)}`;
   const createdAt = new Date().toISOString();
 
-  await db.insert(importBatches).values({
-    id: batchId,
-    storeId: DEMO_STORE.id,
+  await insertImportBatchWithRows(db, {
+    batchId,
+    storeId,
     source: "demo",
     period: "2026-12",
-    rowCount: demoOrders.length,
     createdAt,
+    orders: demoOrders,
+    returns: demoReturns,
   });
-
-  // Chunk inserts to stay under Cloudflare D1's 100 bind-parameter limit per query
-  const orderChunkSize = 4;
-  for (let i = 0; i < demoOrders.length; i += orderChunkSize) {
-    const chunk = demoOrders.slice(i, i + orderChunkSize);
-    await db.insert(orders).values(
-      chunk.map((o) => ({
-        batchId,
-        orderId: o.order_id,
-        channel: o.channel,
-        orderDate: o.order_date,
-        completedDate: o.completed_date ?? null,
-        status: o.status,
-        sku: o.sku,
-        qty: o.qty,
-        itemPrice: o.item_price,
-        sellerVoucher: o.seller_voucher,
-        adminFee: o.admin_fee,
-        serviceFee: o.service_fee,
-        paymentFee: o.payment_fee,
-        courier: o.courier,
-        awb: o.awb,
-        chargedWeightG: o.charged_weight_g,
-        shippingFeeCharged: o.shipping_fee_charged,
-        buyerPaidShipping: o.buyer_paid_shipping,
-        settlementAmount: o.settlement_amount ?? null,
-        settlementDate: o.settlement_date ?? null,
-      })),
-    );
-  }
-
-  const returnChunkSize = 6;
-  for (let i = 0; i < demoReturns.length; i += returnChunkSize) {
-    const chunk = demoReturns.slice(i, i + returnChunkSize);
-    await db.insert(returns).values(
-      chunk.map((r) => ({
-        batchId,
-        returnId: r.return_id,
-        orderId: r.order_id,
-        requestDate: r.request_date,
-        reason: r.reason,
-        reasonText: r.reason_text,
-        buyerEvidence: r.buyer_evidence,
-        refundAmount: r.refund_amount,
-        status: r.status,
-        refundedAt: r.refunded_at ?? null,
-        warehouseReceivedAt: r.warehouse_received_at ?? null,
-        conditionOnReceipt: r.condition_on_receipt ?? null,
-      })),
-    );
-  }
 
   await writeAuditLog(db, {
     actor: "user",
@@ -224,6 +258,7 @@ export async function loadDemoBatch(db: AppDb) {
     refType: "import_batch",
     refId: batchId,
     after: {
+      storeId,
       orderCount: demoOrders.length,
       returnCount: demoReturns.length,
       period: "2026-12",
@@ -232,7 +267,7 @@ export async function loadDemoBatch(db: AppDb) {
 
   return {
     batchId,
-    storeId: DEMO_STORE.id,
+    storeId,
     source: "demo" as const,
     period: "2026-12",
     orderCount: demoOrders.length,

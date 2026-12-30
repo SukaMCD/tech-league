@@ -5,6 +5,12 @@ import type {
   OrderCsvRow,
   ReturnCsvRow,
 } from "../../shared/types";
+import {
+  calculateExpectedOrderFees,
+  calculateExpectedWeightAndShipping,
+} from "../services/calculations";
+
+export const DEMO_DATASET_REFERENCE_DATE = "2026-12-27";
 
 export const DEMO_STORE = {
   id: "store-demo-01",
@@ -230,57 +236,15 @@ export const SEED_COURIER_RULES: SeedCourierRule[] = [
   { courier: "ANTERAJA-REG", pricePerKg: 11500, minKg: 1 },
 ];
 
-export function computeExpectedBilledWeight(
-  sku: Pick<SeedSku, "weightG" | "lengthCm" | "widthCm" | "heightCm" | "packagingG">,
-  qty: number,
-  courier: SeedCourierRule,
-) {
-  const actualWeightG = sku.weightG * qty + sku.packagingG;
-  const actualWeightKg = actualWeightG / 1000;
-  const volumetricPerUnitKg = (sku.lengthCm * sku.widthCm * sku.heightCm) / 6000;
-  const volumetricTotalKg = volumetricPerUnitKg * qty;
-  const billedKg = Math.max(
-    courier.minKg,
-    Math.ceil(Math.max(actualWeightKg, volumetricTotalKg)),
-  );
-  const expectedShippingFee = billedKg * courier.pricePerKg;
-  return {
-    actualWeightG,
-    volumetricTotalKg: Number(volumetricTotalKg.toFixed(3)),
-    billedKg,
-    billedWeightG: billedKg * 1000,
-    expectedShippingFee,
-  };
-}
-
-export function computeExpectedFees(
-  channel: Channel,
-  category: SeedSku["category"],
-  itemTotal: number,
-) {
-  const matching = SEED_FEE_RULES.filter(
-    (r) => r.channel === channel && r.category === category,
-  );
-  const calc = (component: "admin" | "service" | "payment") => {
-    const rule = matching.find((r) => r.component === component);
-    if (!rule) return 0;
-    const raw = Math.round(itemTotal * rule.rate);
-    return rule.maxAmount !== null ? Math.min(raw, rule.maxAmount) : raw;
-  };
-  const adminFee = calc("admin");
-  const serviceFee = calc("service");
-  const paymentFee = calc("payment");
-  return {
-    adminFee,
-    serviceFee,
-    paymentFee,
-    totalFees: adminFee + serviceFee + paymentFee,
-  };
-}
-
 function isoDateDec(day: number): string {
   const clamped = Math.max(1, Math.min(31, day));
   return `2026-12-${String(clamped).padStart(2, "0")}`;
+}
+
+function addDaysIso(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 export function generateDemoDataset(): {
@@ -322,8 +286,17 @@ export function generateDemoDataset(): {
     const itemPrice = skuObj.defaultPrice;
     const itemTotal = itemPrice * qty;
     const sellerVoucher = i % 4 === 0 ? 5000 : 0;
-    const fees = computeExpectedFees(channel, skuObj.category, itemTotal);
-    const weightInfo = computeExpectedBilledWeight(skuObj, qty, courierObj);
+    const fees = calculateExpectedOrderFees(
+      channel,
+      skuObj.category,
+      itemTotal,
+      SEED_FEE_RULES,
+    );
+    const weightInfo = calculateExpectedWeightAndShipping(
+      skuObj,
+      qty,
+      courierObj,
+    );
     const buyerPaidShipping = weightInfo.expectedShippingFee;
     const shippingDelta = weightInfo.expectedShippingFee - buyerPaidShipping;
 
@@ -594,7 +567,7 @@ export function generateDemoDataset(): {
     });
   }
 
-  // L3c-2: Pending suspicious return (changed mind / no evidence — ideal for Reject -> Re-plan demo) -> order #64
+  // L3c-2: Pending suspicious return (changed mind / no evidence, ideal for Reject -> Re-plan demo) -> order #64
   {
     const o = orders[63];
     o.order_date = "2026-12-14";
@@ -637,10 +610,11 @@ export function generateDemoDataset(): {
       o.status = "RETURNED";
       o.settlement_amount = 0;
     }
+    const requestDate = o.completed_date ?? "2026-12-12";
     returns.push({
       return_id: retId,
       order_id: o.order_id,
-      request_date: o.completed_date ?? "2026-12-12",
+      request_date: requestDate,
       reason: idx % 2 === 0 ? "damaged" : "wrong_item",
       reason_text:
         idx % 2 === 0
@@ -649,8 +623,8 @@ export function generateDemoDataset(): {
       buyer_evidence: "video",
       refund_amount: o.item_price * o.qty,
       status: isRejected ? "REJECTED" : "REFUNDED",
-      refunded_at: isRejected ? null : "2026-12-14",
-      warehouse_received_at: isRejected ? null : "2026-12-16",
+      refunded_at: isRejected ? null : addDaysIso(requestDate, 2),
+      warehouse_received_at: isRejected ? null : addDaysIso(requestDate, 4),
       condition_on_receipt: isRejected ? null : "DAMAGED",
     });
   });
@@ -697,7 +671,7 @@ export function generateDemoDataset(): {
   }
 
   // =========================================================================
-  // INJECT 3 TRAP CASES (Terlihat aneh tapi sebenarnya normal — uji false positive)
+  // INJECT 3 TRAP CASES (Terlihat aneh tapi sebenarnya normal, uji false positive)
   // =========================================================================
   // Trap 1: Gift box with 350g actual weight but 3kg volumetric weight -> order #91
   {
@@ -706,8 +680,17 @@ export function generateDemoDataset(): {
     o.sku = giftBoxSku.sku;
     o.qty = 1;
     o.item_price = giftBoxSku.defaultPrice;
-    const fees = computeExpectedFees(o.channel, giftBoxSku.category, o.item_price);
-    const weightInfo = computeExpectedBilledWeight(giftBoxSku, 1, courierObj);
+    const fees = calculateExpectedOrderFees(
+      o.channel,
+      giftBoxSku.category,
+      o.item_price,
+      SEED_FEE_RULES,
+    );
+    const weightInfo = calculateExpectedWeightAndShipping(
+      giftBoxSku,
+      1,
+      courierObj,
+    );
     o.admin_fee = fees.adminFee;
     o.service_fee = fees.serviceFee;
     o.payment_fee = fees.paymentFee;
