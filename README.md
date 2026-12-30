@@ -10,7 +10,7 @@
 
 **Settleprofit** adalah aplikasi web berbasis agen AI untuk pemilik toko daring multi-*marketplace* (Shopee, Tokopedia, TikTok Shop) yang mengaudit laporan *settlement* dan retur secara otomatis, mendeteksi kebocoran profit pada empat kategori utama (`L1`–`L4`), menyusun paket bukti banding (PDF), serta mengeksekusi klaim dan keputusan *refund* di bawah kendali penuh manusia (*Human-in-the-Loop*).
 
-- **Live Deployment:** `[URL_LIVE_DEPLOYMENT_AKAN_DIISI_SAAT_DEPLOY]`
+- **Live Deployment:** https://settleprofit.profit-leak-dispute-agent.workers.dev
 - **Repositori Publik:** https://github.com/SukaMCD/tech-league
 - **Dokumen Spesifikasi:** [docs/PRD.md](./docs/PRD.md)
 
@@ -131,7 +131,7 @@ curl -X POST http://localhost:5173/api/imports/demo
 
 Aplikasi dirancang agar dapat diuji secara mandiri (*smoke test*) **tanpa hambatan otorisasi**:
 
-- **URL Aplikasi Berjalan:** `[URL_LIVE_DEPLOYMENT_AKAN_DIISI_SAAT_DEPLOY]`
+- **URL Aplikasi Berjalan:** https://settleprofit.profit-leak-dispute-agent.workers.dev
 - **Cara Masuk:** Klik tombol **Coba Demo (1 Klik)** di halaman awal (tidak membutuhkan email/password manual).
 - **Profil Toko Demo Sintetis:**
   - Store ID: `store-demo-01`

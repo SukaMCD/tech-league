@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "profit-leak-dispute-agent",
+  "name": "settleprofit",
+  "account_id": "1c846a67b9d32cc3fe83f55187f94ea7",
   "main": "src/worker/index.ts",
   "compatibility_date": "2025-05-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -12,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "profit-leak-agent-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "9f6d8181-847c-4c22-9bf2-6f3da58f34f3",
       "migrations_dir": "migrations"
     }
   ]
