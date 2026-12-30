@@ -9,4 +9,6 @@ export interface Env {
   RESEND_FROM_EMAIL?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  RUN_RATE_LIMIT_MAX?: string;
+  RUN_RATE_LIMIT_WINDOW_SEC?: string;
 }

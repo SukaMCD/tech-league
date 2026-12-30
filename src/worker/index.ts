@@ -28,4 +28,13 @@ app.route("/", actionRoutes);
 app.route("/", caseRoutes);
 app.route("/", dashboardRoutes);
 
+app.notFound((c) => {
+  if (c.req.path.startsWith("/api/")) {
+    return c.json({ error: "Endpoint tidak ditemukan." }, 404);
+  }
+  const url = new URL(c.req.url);
+  url.pathname = "/";
+  return c.env.ASSETS.fetch(new Request(url.toString(), c.req.raw));
+});
+
 export default app;

@@ -252,6 +252,36 @@ export interface SandboxDisputeTicket {
   status: DisputeTicketStatus;
   pdfKey: string | null;
   createdAt: string;
+  orderId?: string | null;
+  category?: LeakageCategory | null;
+  pdfUrl?: string;
+}
+
+export interface SandboxReturnRecord {
+  id: number;
+  batchId: string;
+  returnId: string;
+  orderId: string;
+  channel: Channel;
+  sku: string;
+  requestDate: string;
+  reason: ReturnReason;
+  reasonText: string;
+  buyerEvidence: BuyerEvidence;
+  refundAmount: number;
+  status: ReturnStatus;
+  refundedAt: string | null;
+  warehouseReceivedAt: string | null;
+  conditionOnReceipt: ReceiptCondition | null;
+  decisionNote: string | null;
+  decidedAt: string | null;
+}
+
+export interface RateLimitInfo {
+  limit: number;
+  remaining: number;
+  resetAt: string;
+  retryAfterSeconds: number;
 }
 
 export const SandboxReturnDecisionSchema = z.object({

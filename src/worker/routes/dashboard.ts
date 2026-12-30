@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { desc } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Env } from "../types";
 import type {
   AuditActor,
@@ -135,23 +135,48 @@ dashboardRoutes.get("/api/audit-logs", async (c) => {
   const limit = Number.isFinite(limitParam)
     ? Math.max(1, Math.min(200, Math.floor(limitParam)))
     : 100;
+  const actorFilter = c.req.query("actor")?.trim();
+  const refTypeFilter = c.req.query("refType")?.trim();
+  const searchFilter = c.req.query("search")?.trim().toLowerCase();
 
-  const rows = await db
-    .select()
-    .from(auditLogs)
-    .orderBy(desc(auditLogs.createdAt))
-    .limit(limit);
+  const conditions = [];
+  if (actorFilter && ["agent", "user", "system"].includes(actorFilter)) {
+    conditions.push(eq(auditLogs.actor, actorFilter));
+  }
+  if (refTypeFilter) {
+    conditions.push(eq(auditLogs.refType, refTypeFilter));
+  }
 
-  const logs: AuditLogEntry[] = rows.map((r) => ({
-    id: r.id,
-    actor: r.actor as AuditActor,
-    event: r.event,
-    refType: r.refType,
-    refId: r.refId,
-    before: safeParseJson(r.beforeJson, null),
-    after: safeParseJson(r.afterJson, null),
-    createdAt: r.createdAt,
-  }));
+  const rows =
+    conditions.length > 0
+      ? await db
+          .select()
+          .from(auditLogs)
+          .where(and(...conditions))
+          .orderBy(desc(auditLogs.createdAt))
+          .limit(limit)
+      : await db
+          .select()
+          .from(auditLogs)
+          .orderBy(desc(auditLogs.createdAt))
+          .limit(limit);
 
-  return c.json({ logs });
+  const logs: AuditLogEntry[] = rows
+    .filter((r) => {
+      if (!searchFilter) return true;
+      const haystack = `${r.event} ${r.refId} ${r.refType} ${r.actor}`.toLowerCase();
+      return haystack.includes(searchFilter);
+    })
+    .map((r) => ({
+      id: r.id,
+      actor: r.actor as AuditActor,
+      event: r.event,
+      refType: r.refType,
+      refId: r.refId,
+      before: safeParseJson(r.beforeJson, null),
+      after: safeParseJson(r.afterJson, null),
+      createdAt: r.createdAt,
+    }));
+
+  return c.json({ logs, total: logs.length });
 });

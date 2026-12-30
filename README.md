@@ -70,6 +70,8 @@ Salin `.dev.vars.example` menjadi `.dev.vars` untuk pengembangan lokal (berkas `
 | `TELEGRAM_CHAT_ID` | Tidak | Chat ID tujuan notifikasi Telegram |
 | `RESEND_API_KEY` | Tidak | API key Resend untuk pengiriman email tiket banding |
 | `RESEND_FROM_EMAIL` | Tidak | Alamat pengirim email Resend (default: `onboarding@resend.dev`) |
+| `RUN_RATE_LIMIT_MAX` | Tidak | Batas maksimal audit run per IP per jendela waktu (default: `10`) |
+| `RUN_RATE_LIMIT_WINDOW_SEC` | Tidak | Durasi jendela *rate limit* dalam detik (default: `3600`) |
 
 ---
 

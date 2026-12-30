@@ -4,13 +4,20 @@ import type { Env } from "../types";
 import {
   SandboxDisputeRequestSchema,
   SandboxReturnDecisionSchema,
+  type BuyerEvidence,
   type Channel,
   type CourierTrackingResponse,
   type DisputeTicketStatus,
+  type LeakageCategory,
+  type ReceiptCondition,
+  type ReturnReason,
+  type ReturnStatus,
   type SandboxDisputeTicket,
+  type SandboxReturnRecord,
 } from "../../shared/types";
 import { getDb } from "../db";
 import {
+  auditLogs,
   cases,
   courierRules,
   disputeTickets,
@@ -83,27 +90,138 @@ sandboxRoutes.post("/api/sandbox/marketplace/disputes", async (c) => {
 
 sandboxRoutes.get("/api/sandbox/marketplace/disputes", async (c) => {
   const db = getDb(c.env.DB);
-  const rows = await db
-    .select({
-      id: disputeTickets.id,
-      caseId: disputeTickets.caseId,
-      channel: disputeTickets.channel,
-      amount: disputeTickets.amount,
-      reason: disputeTickets.reason,
-      status: disputeTickets.status,
-      pdfKey: disputeTickets.pdfKey,
-      createdAt: disputeTickets.createdAt,
-    })
-    .from(disputeTickets)
-    .orderBy(desc(disputeTickets.createdAt));
+  const channelFilter = c.req.query("channel")?.trim();
+  const statusFilter = c.req.query("status")?.trim();
 
-  const tickets: SandboxDisputeTicket[] = rows.map((r) => ({
-    ...r,
-    channel: r.channel as Channel,
-    status: r.status as DisputeTicketStatus,
-  }));
+  const [rows, caseRows] = await Promise.all([
+    db
+      .select({
+        id: disputeTickets.id,
+        caseId: disputeTickets.caseId,
+        channel: disputeTickets.channel,
+        amount: disputeTickets.amount,
+        reason: disputeTickets.reason,
+        status: disputeTickets.status,
+        pdfKey: disputeTickets.pdfKey,
+        createdAt: disputeTickets.createdAt,
+      })
+      .from(disputeTickets)
+      .orderBy(desc(disputeTickets.createdAt)),
+    db
+      .select({
+        id: cases.id,
+        orderId: cases.orderId,
+        category: cases.category,
+      })
+      .from(cases),
+  ]);
+
+  const caseMap = new Map(caseRows.map((cs) => [cs.id, cs]));
+
+  const tickets: SandboxDisputeTicket[] = rows
+    .filter((r) => (!channelFilter || r.channel === channelFilter))
+    .filter((r) => (!statusFilter || r.status === statusFilter))
+    .map((r) => {
+      const linkedCase = caseMap.get(r.caseId);
+      return {
+        ...r,
+        channel: r.channel as Channel,
+        status: r.status as DisputeTicketStatus,
+        orderId: linkedCase?.orderId ?? null,
+        category: linkedCase ? (linkedCase.category as LeakageCategory) : null,
+        pdfUrl: `/api/cases/${r.caseId}/pdf`,
+      };
+    });
 
   return c.json({ tickets });
+});
+
+sandboxRoutes.get("/api/sandbox/marketplace/returns", async (c) => {
+  const db = getDb(c.env.DB);
+  const channelFilter = c.req.query("channel")?.trim();
+  const statusFilter = c.req.query("status")?.trim();
+
+  const [returnRows, orderRows, logRows] = await Promise.all([
+    db.select().from(returns).orderBy(desc(returns.id)),
+    db
+      .select({
+        batchId: orders.batchId,
+        orderId: orders.orderId,
+        channel: orders.channel,
+        sku: orders.sku,
+      })
+      .from(orders),
+    db
+      .select({
+        event: auditLogs.event,
+        refId: auditLogs.refId,
+        afterJson: auditLogs.afterJson,
+        createdAt: auditLogs.createdAt,
+      })
+      .from(auditLogs)
+      .where(eq(auditLogs.refType, "return"))
+      .orderBy(desc(auditLogs.createdAt)),
+  ]);
+
+  const orderByBatch = new Map(
+    orderRows.map((o) => [`${o.batchId}:${o.orderId}`, o]),
+  );
+  const orderFallback = new Map(orderRows.map((o) => [o.orderId, o]));
+
+  const latestDecisionByReturn = new Map<
+    string,
+    { note: string | null; decidedAt: string }
+  >();
+  for (const log of logRows) {
+    if (latestDecisionByReturn.has(log.refId)) continue;
+    if (
+      log.event !== "sandbox_return_decided" &&
+      log.event !== "refund_decision_executed"
+    ) {
+      continue;
+    }
+    let note: string | null = null;
+    if (log.afterJson) {
+      try {
+        const parsed = JSON.parse(log.afterJson) as { note?: string | null };
+        note = typeof parsed.note === "string" ? parsed.note : null;
+      } catch {
+        note = null;
+      }
+    }
+    latestDecisionByReturn.set(log.refId, { note, decidedAt: log.createdAt });
+  }
+
+  const mapped: SandboxReturnRecord[] = returnRows
+    .map((r) => {
+      const order =
+        orderByBatch.get(`${r.batchId}:${r.orderId}`) ??
+        orderFallback.get(r.orderId);
+      const decision = latestDecisionByReturn.get(r.returnId);
+      return {
+        id: r.id,
+        batchId: r.batchId,
+        returnId: r.returnId,
+        orderId: r.orderId,
+        channel: (order?.channel ?? "shopee") as Channel,
+        sku: order?.sku ?? "UNKNOWN",
+        requestDate: r.requestDate,
+        reason: r.reason as ReturnReason,
+        reasonText: r.reasonText,
+        buyerEvidence: r.buyerEvidence as BuyerEvidence,
+        refundAmount: r.refundAmount,
+        status: r.status as ReturnStatus,
+        refundedAt: r.refundedAt,
+        warehouseReceivedAt: r.warehouseReceivedAt,
+        conditionOnReceipt: r.conditionOnReceipt as ReceiptCondition | null,
+        decisionNote: decision?.note ?? null,
+        decidedAt: decision?.decidedAt ?? null,
+      };
+    })
+    .filter((r) => (!channelFilter || r.channel === channelFilter))
+    .filter((r) => (!statusFilter || r.status === statusFilter));
+
+  return c.json({ returns: mapped });
 });
 
 sandboxRoutes.post("/api/sandbox/marketplace/returns/:id/decision", async (c) => {

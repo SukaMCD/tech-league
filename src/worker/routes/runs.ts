@@ -13,6 +13,11 @@ import { getDb } from "../db";
 import { auditRuns, importBatches } from "../db/schema";
 import { writeAuditLog } from "../db/seed-service";
 import { executeAuditRun, getAuditRunDetail } from "../agent/orchestrator";
+import {
+  checkRunRateLimit,
+  extractClientIp,
+  hashClientIp,
+} from "../services/rate-limit";
 
 export const runRoutes = new Hono<{ Bindings: Env }>();
 
@@ -65,6 +70,40 @@ runRoutes.post("/api/runs", async (c) => {
     return c.json({ error: `Batch '${batchId}' tidak ditemukan.` }, 404);
   }
 
+  const clientIpHash = await hashClientIp(extractClientIp(c.req.raw.headers));
+  const rateCheck = await checkRunRateLimit(db, c.env, clientIpHash);
+  c.header("X-RateLimit-Limit", String(rateCheck.limit));
+  c.header("X-RateLimit-Remaining", String(rateCheck.remaining));
+  c.header("X-RateLimit-Reset", rateCheck.resetAt);
+
+  if (!rateCheck.allowed) {
+    await writeAuditLog(db, {
+      actor: "system",
+      event: "rate_limit_exceeded",
+      refType: "rate_limit",
+      refId: clientIpHash,
+      after: {
+        limit: rateCheck.limit,
+        used: rateCheck.used,
+        resetAt: rateCheck.resetAt,
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
+      },
+    });
+    c.header("Retry-After", String(rateCheck.retryAfterSeconds));
+    return c.json(
+      {
+        error: `Batas ${rateCheck.limit} audit run per jam tercapai. Silakan coba lagi dalam ${Math.ceil(rateCheck.retryAfterSeconds / 60)} menit.`,
+        rateLimit: {
+          limit: rateCheck.limit,
+          remaining: 0,
+          resetAt: rateCheck.resetAt,
+          retryAfterSeconds: rateCheck.retryAfterSeconds,
+        },
+      },
+      429,
+    );
+  }
+
   const runId = `run_${crypto.randomUUID().slice(0, 10)}`;
   const createdAt = new Date().toISOString();
 
@@ -84,8 +123,10 @@ runRoutes.post("/api/runs", async (c) => {
     event: "audit_run_started",
     refType: "audit_run",
     refId: runId,
-    after: { batchId, instruction },
+    after: { batchId, instruction, clientIpHash },
   });
+
+  c.header("X-RateLimit-Remaining", String(Math.max(0, rateCheck.remaining - 1)));
 
   if (execute) {
     const detail = await executeAuditRun({

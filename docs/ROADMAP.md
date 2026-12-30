@@ -14,7 +14,7 @@
 | 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Selesai (`4daf856`) |
 | 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, dan *Audit Run* | Berjalan |
 | 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Berikutnya |
-| 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Belum |
+| 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Berjalan (Siap Deploy) |
 | 2 Jan 2027 | Freeze | *Feature freeze* internal, uji *ground truth*, dan perbaikan *bug* | Belum |
 | 2-4 Jan 2027 | Dokumen | Penyusunan proposal teknis, tangkapan layar, README, dan poster | Berjalan |
 | 4-6 Jan 2027 | Finalisasi | Perekaman video demo satu *take*, *smoke test*, dan pengumpulan berkas | Belum |
@@ -56,10 +56,10 @@
 - [x] 4 eksekutor sisi server (`generateDisputeDossierPdf` via `pdf-lib`, `submitDisputeTicket`, `decideRefund`, `sendNotification` via Telegram/Resend)
 - [x] Endpoint `GET /api/cases/:id`, `GET /api/cases/:id/pdf`, `GET /api/dashboard/summary`, & `GET /api/audit-logs`
 
-### Fase 6 (1-2 Jan 2027)
-- [ ] Halaman *Sandbox Seller Center* (daftar tiket banding masuk & status keputusan retur)
-- [ ] Halaman *Audit Log* (`GET /api/audit-logs`, tabel kronologis `agent`/`user`/`system` + *diff*)
-- [ ] *Rate limit* pada `POST /api/runs`
+### Fase 6 (1-2 Jan 2027) - Berjalan (Siap Deploy)
+- [x] Halaman *Sandbox Seller Center* (daftar tiket banding masuk & status keputusan retur)
+- [x] Halaman *Audit Log* (`GET /api/audit-logs`, tabel kronologis `agent`/`user`/`system` + *diff*)
+- [x] *Rate limit* pada `POST /api/runs` (10 run/jam/IP via sliding window D1 + SHA-256 hash)
 - [ ] Setup D1 remote + Worker secrets + *deployment* live ke Cloudflare Workers
 
 ### Feature Freeze & Deliverables (2-6 Jan 2027)
