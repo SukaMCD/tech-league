@@ -13,8 +13,8 @@
 | 27-28 Des 2026 | Fase 2 | Fitur impor CSV, *pre-screening* L1-L4, dan *endpoint sandbox* | Selesai (`7bc0011`) |
 | 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Selesai (`4daf856`) |
 | 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, dan *Audit Run* | Berjalan |
-| 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Berikutnya |
-| 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Berjalan (Siap Deploy) |
+| 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Backend Selesai (`45de91d`), Sisa UI |
+| 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Selesai (`fa1d6f9`, `d1a8492`), Sisa Secrets |
 | 2 Jan 2027 | Freeze | *Feature freeze* internal, uji *ground truth*, dan perbaikan *bug* | Belum |
 | 2-4 Jan 2027 | Dokumen | Penyusunan proposal teknis, tangkapan layar, README, dan poster | Berjalan |
 | 4-6 Jan 2027 | Finalisasi | Perekaman video demo satu *take*, *smoke test*, dan pengumpulan berkas | Belum |
@@ -56,11 +56,12 @@
 - [x] 4 eksekutor sisi server (`generateDisputeDossierPdf` via `pdf-lib`, `submitDisputeTicket`, `decideRefund`, `sendNotification` via Telegram/Resend)
 - [x] Endpoint `GET /api/cases/:id`, `GET /api/cases/:id/pdf`, `GET /api/dashboard/summary`, & `GET /api/audit-logs`
 
-### Fase 6 (1-2 Jan 2027) - Berjalan (Siap Deploy)
+### Fase 6 (1-2 Jan 2027) - Kode & Deploy Awal Selesai (`fa1d6f9`, `d1a8492`)
 - [x] Halaman *Sandbox Seller Center* (daftar tiket banding masuk & status keputusan retur)
 - [x] Halaman *Audit Log* (`GET /api/audit-logs`, tabel kronologis `agent`/`user`/`system` + *diff*)
 - [x] *Rate limit* pada `POST /api/runs` (10 run/jam/IP via sliding window D1 + SHA-256 hash)
-- [ ] Setup D1 remote + Worker secrets + *deployment* live ke Cloudflare Workers
+- [x] Setup D1 remote APAC (`profit-leak-agent-db`) + migrasi 14 tabel + *deployment* live Cloudflare Workers (`https://settleprofit.profit-leak-dispute-agent.workers.dev`)
+- [ ] Pasang Worker secrets (`GEMINI_API_KEY`, opsional `GROQ_API_KEY` / Telegram) & *redeploy* setelah UI Fase 4-5 masuk
 
 ### Feature Freeze & Deliverables (2-6 Jan 2027)
 - [ ] **2 Jan:** *Feature freeze* internal, uji akurasi *ground truth* (*recall* >= 90%, *false positive* <= 10%), perbaikan *bug*
