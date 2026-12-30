@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 26-27 Des 2026 | Fase 1 | Skema D1, migrasi, *seed* aturan tarif, dan generator dataset demo + *ground truth* | Selesai (`dfd5026`) |
 | 27-28 Des 2026 | Fase 2 | Fitur impor CSV, *pre-screening* L1-L4, dan *endpoint sandbox* | Selesai (`7bc0011`) |
-| 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Selesai |
+| 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Selesai (`4daf856`) |
 | 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, dan *Audit Run* | Berjalan |
 | 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Berikutnya |
 | 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Belum |
