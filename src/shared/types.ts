@@ -546,5 +546,85 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export interface CreateRunStreamResponse {
+  id: string;
+  batchId: string;
+  instruction: string;
+  status: "running";
+  streamUrl: string;
+  createdAt: string;
+}
+
+export interface RunStreamStatusEvent {
+  runId: string;
+  status: AuditRunStatus;
+  plan: PlanStep[];
+  totals?: AuditRunTotals | null;
+  casesCount?: number;
+  pendingApprovals?: number;
+}
+
+export interface OrderDetailRecord {
+  id: number;
+  batchId: string;
+  orderId: string;
+  channel: string;
+  orderDate: string;
+  completedDate: string | null;
+  status: string;
+  sku: string;
+  qty: number;
+  itemPrice: number;
+  sellerVoucher: number;
+  adminFee: number;
+  serviceFee: number;
+  paymentFee: number;
+  courier: string;
+  awb: string;
+  chargedWeightG: number;
+  shippingFeeCharged: number;
+  buyerPaidShipping: number;
+  settlementAmount: number | null;
+  settlementDate: string | null;
+}
+
+export interface SkuMasterRecord {
+  sku: string;
+  name: string;
+  category: string;
+  weightG: number;
+  lengthCm: number;
+  widthCm: number;
+  heightCm: number;
+  packagingG: number;
+  hpp: number;
+}
+
+export interface ReturnDetailRecord {
+  id: number;
+  batchId: string;
+  returnId: string;
+  orderId: string;
+  requestDate: string;
+  reason: string;
+  reasonText: string;
+  buyerEvidence: string;
+  refundAmount: number;
+  status: string;
+  refundedAt: string | null;
+  warehouseReceivedAt: string | null;
+  conditionOnReceipt: string | null;
+}
+
+export interface CaseDetailResponse {
+  case: AuditCaseRecord;
+  order: OrderDetailRecord | null;
+  sku: SkuMasterRecord | null;
+  returnRecord: ReturnDetailRecord | null;
+  disputeTicket: SandboxDisputeTicket | null;
+  pdfUrl: string;
+}
+
+
 
 

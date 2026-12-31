@@ -2,8 +2,6 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ChevronDown,
-  ChevronUp,
-  History,
   RefreshCw,
   Search,
 } from "lucide-react";
@@ -14,64 +12,47 @@ import {
   formatEventLabel,
   formatTimestampWib,
 } from "../lib/format";
+import { CountUpInt, CrosshairCorners } from "../components/ConsolePrimitives";
 
 export interface AuditLogPageProps {
   refreshKey?: number;
 }
 
 const REF_TYPE_OPTIONS = [
-  { value: "", label: "Semua Tipe Referensi" },
+  { value: "", label: "Semua Ref" },
   { value: "audit_run", label: "Audit Run" },
   { value: "case", label: "Kasus" },
-  { value: "proposed_action", label: "Aksi Approval" },
-  { value: "dispute_ticket", label: "Tiket Banding" },
+  { value: "proposed_action", label: "Aksi" },
+  { value: "dispute_ticket", label: "Tiket" },
   { value: "return", label: "Retur" },
-  { value: "import_batch", label: "Batch Import" },
-  { value: "store", label: "Toko Demo" },
+  { value: "import_batch", label: "Batch" },
+  { value: "store", label: "Toko" },
   { value: "rate_limit", label: "Rate Limit" },
 ];
 
 function actorBadgeClass(actor: AuditActor): string {
   switch (actor) {
-    case "agent":
-      return "bg-[var(--sp-info-soft)] text-[var(--sp-info)] border-[rgba(29,78,216,0.28)]";
     case "user":
-      return "bg-[var(--sp-accent-soft)] text-[var(--sp-accent)] border-[rgba(15,110,86,0.28)]";
+      return "bg-[var(--sp-lime)] text-[var(--sp-lime-ink)] border-transparent font-semibold";
+    case "agent":
+      return "bg-[var(--sp-ink)] text-[var(--sp-canvas)] border-transparent font-semibold";
     case "system":
     default:
-      return "bg-[var(--sp-inset)] text-[var(--sp-ink-secondary)] border-[var(--sp-border-strong)]";
+      return "bg-[var(--sp-elevated)] text-[var(--sp-ink-2)] border-[var(--sp-line-strong)]";
   }
 }
 
-function actorLabel(actor: AuditActor): string {
-  if (actor === "agent") return "Agent";
-  if (actor === "user") return "User";
-  return "System";
-}
-
-function diffKindLabel(kind: "added" | "removed" | "changed" | "unchanged") {
+function diffKindClass(kind: "added" | "removed" | "changed" | "unchanged") {
   switch (kind) {
     case "added":
-      return {
-        text: "Ditambah",
-        cls: "bg-[var(--sp-accent-soft)] text-[var(--sp-accent)] border-[rgba(15,110,86,0.25)]",
-      };
+      return "text-[var(--sp-ink)] bg-[var(--sp-elevated)]";
     case "removed":
-      return {
-        text: "Dihapus",
-        cls: "bg-[var(--sp-danger-soft)] text-[var(--sp-danger)] border-[rgba(185,28,28,0.25)]",
-      };
+      return "text-[var(--sp-coral)] bg-[var(--sp-coral-soft)]";
     case "changed":
-      return {
-        text: "Berubah",
-        cls: "bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] border-[rgba(154,52,18,0.25)]",
-      };
+      return "text-[var(--sp-coral)] bg-[var(--sp-elevated)]";
     case "unchanged":
     default:
-      return {
-        text: "Tetap",
-        cls: "bg-[var(--sp-inset)] text-[var(--sp-ink-muted)] border-[var(--sp-border)]",
-      };
+      return "text-[var(--sp-ink-muted)]";
   }
 }
 
@@ -101,7 +82,7 @@ export function AuditLogPage({ refreshKey = 0 }: AuditLogPageProps) {
       setLogs(res.logs);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Gagal memuat data Audit Log.",
+        err instanceof Error ? err.message : "Gagal memuat Audit Log.",
       );
     } finally {
       setIsLoading(false);
@@ -124,89 +105,83 @@ export function AuditLogPage({ refreshKey = 0 }: AuditLogPageProps) {
     return { total: logs.length, agent, user, system };
   }, [logs]);
 
-  const toggleExpand = (id: string) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
-
-  const toggleRawJson = (id: string) => {
-    setRawJsonMode((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--sp-accent)]">
-            Jejak Akuntabilitas &amp; Diff Perubahan
-          </p>
-          <h1 className="sp-heading text-2xl sm:text-3xl font-bold tracking-tight text-[var(--sp-ink)]">
-            Audit Log Kronologis
-          </h1>
-          <p className="sp-body text-sm text-[var(--sp-ink-secondary)] max-w-2xl">
-            Rekaman permanen setiap aksi agen AI, keputusan pemilik toko
-            (approve, modify, reject), serta eksekusi sistem beserta
-            perbandingan data sebelum dan sesudah.
-          </p>
-        </div>
+    <div className="space-y-5">
+      {/* Header */}
+      <section className="flex items-end justify-between gap-4 border-b border-[var(--sp-line-strong)] pb-4">
+        <h1 className="sp-anton text-4xl sm:text-5xl text-[var(--sp-ink)] uppercase">
+          AUDIT LOG
+        </h1>
 
         <button
           type="button"
-          className="sp-btn-secondary self-start lg:self-auto"
+          className="sp-btn-ghost min-h-[38px] px-3 shrink-0"
+          aria-label="Segarkan audit log"
           onClick={() => void loadLogs()}
           disabled={isLoading}
         >
-          <RefreshCw
-            className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Muat ulang log
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "sp-stream-spinner" : ""}`} aria-hidden="true" />
         </button>
       </section>
 
-      <section
-        aria-label="Ringkasan jumlah event audit"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
-      >
-        <div className="sp-card p-4">
-          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--sp-ink-muted)]">
-            Total Event
+      {/* Giant Anton Event Count Strip */}
+      <section className="relative border border-[var(--sp-line-strong)] bg-[var(--sp-line)] grid grid-cols-2 lg:grid-cols-4 gap-px">
+        <CrosshairCorners strong />
+        <div className="bg-[var(--sp-card)] p-4 sm:p-5 space-y-1">
+          <span className="block font-mono text-[10px] uppercase tracking-widest text-[var(--sp-ink-muted)]">
+            Total
           </span>
-          <p className="tabular-nums text-2xl font-bold text-[var(--sp-ink)] mt-1">
-            {counts.total}
-          </p>
+          <CountUpInt
+            value={counts.total}
+            className="sp-num-hero block text-4xl sm:text-5xl text-[var(--sp-ink)]"
+          />
         </div>
-        <div className="sp-card p-4">
-          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--sp-info)]">
+        <div className="bg-[var(--sp-card)] p-4 sm:p-5 space-y-1">
+          <span className="block font-mono text-[10px] uppercase tracking-widest text-[var(--sp-ink-muted)]">
             Agent
           </span>
-          <p className="tabular-nums text-2xl font-bold text-[var(--sp-ink)] mt-1">
-            {counts.agent}
-          </p>
+          <CountUpInt
+            value={counts.agent}
+            className="sp-num-hero block text-4xl sm:text-5xl text-[var(--sp-ink)]"
+          />
         </div>
-        <div className="sp-card p-4">
-          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--sp-accent)]">
-            User (HITL)
+        <div className="bg-[var(--sp-card)] p-4 sm:p-5 space-y-1">
+          <span className="block font-mono text-[10px] uppercase tracking-widest text-[var(--sp-ink-muted)]">
+            User
           </span>
-          <p className="tabular-nums text-2xl font-bold text-[var(--sp-ink)] mt-1">
-            {counts.user}
-          </p>
+          <CountUpInt
+            value={counts.user}
+            className="sp-num-hero block text-4xl sm:text-5xl text-[var(--sp-ink)]"
+          />
         </div>
-        <div className="sp-card p-4">
-          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--sp-ink-muted)]">
+        <div className="bg-[var(--sp-card)] p-4 sm:p-5 space-y-1">
+          <span className="block font-mono text-[10px] uppercase tracking-widest text-[var(--sp-ink-muted)]">
             System
           </span>
-          <p className="tabular-nums text-2xl font-bold text-[var(--sp-ink)] mt-1">
-            {counts.system}
-          </p>
+          <CountUpInt
+            value={counts.system}
+            className="sp-num-hero block text-4xl sm:text-5xl text-[var(--sp-ink-2)]"
+          />
         </div>
       </section>
 
-      <section className="sp-card overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[var(--sp-border)] space-y-4">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter aktor">
+      {error && (
+        <div
+          role="alert"
+          className="border border-[var(--sp-coral-line)] bg-[var(--sp-coral-soft)] text-[var(--sp-coral)] px-4 py-2.5 text-xs font-mono flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Dark Ledger Inset Table */}
+      <section className="sp-ledger overflow-hidden">
+        <div className="px-4 py-3 border-b border-[var(--sp-line)] flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[var(--sp-card)]">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter aktor">
             {(
               [
-                { value: "", label: "Semua Aktor" },
+                { value: "", label: "Semua" },
                 { value: "agent", label: "Agent" },
                 { value: "user", label: "User" },
                 { value: "system", label: "System" },
@@ -217,10 +192,10 @@ export function AuditLogPage({ refreshKey = 0 }: AuditLogPageProps) {
                 type="button"
                 aria-pressed={actorFilter === opt.value}
                 onClick={() => setActorFilter(opt.value)}
-                className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`min-h-[34px] px-3 rounded-sm font-mono text-xs border transition-colors ${
                   actorFilter === opt.value
-                    ? "bg-[var(--sp-ink)] text-white border-[var(--sp-ink)]"
-                    : "bg-[var(--sp-card)] text-[var(--sp-ink-secondary)] border-[var(--sp-border-strong)] hover:bg-[var(--sp-inset)]"
+                    ? "bg-[var(--sp-ink)] text-[var(--sp-canvas)] border-[var(--sp-ink)] font-semibold"
+                    : "bg-[var(--sp-ledger)] text-[var(--sp-ink-2)] border-[var(--sp-line)]"
                 }`}
               >
                 {opt.label}
@@ -228,391 +203,187 @@ export function AuditLogPage({ refreshKey = 0 }: AuditLogPageProps) {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-5">
-              <label
-                htmlFor="audit-search"
-                className="block text-xs font-semibold text-[var(--sp-ink-muted)] mb-1"
-              >
-                Cari event atau ID referensi
-              </label>
-              <div className="relative">
-                <Search
-                  className="w-4 h-4 text-[var(--sp-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="audit-search"
-                  type="search"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Contoh: modified, DSP-SHP, rate_limit"
-                  className="sp-input w-full pl-9"
-                />
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 text-[var(--sp-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Cari log"
+                placeholder="Cari event / ID..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="sp-input min-h-[34px] pl-8 font-mono text-xs w-48"
+              />
             </div>
 
-            <div className="sm:col-span-4">
-              <label
-                htmlFor="audit-reftype"
-                className="block text-xs font-semibold text-[var(--sp-ink-muted)] mb-1"
-              >
-                Tipe referensi
-              </label>
-              <select
-                id="audit-reftype"
-                className="sp-input w-full"
-                value={refTypeFilter}
-                onChange={(e) => setRefTypeFilter(e.target.value)}
-              >
-                {REF_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value || "all"} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              aria-label="Filter tipe referensi"
+              value={refTypeFilter}
+              onChange={(e) => setRefTypeFilter(e.target.value)}
+              className="sp-input min-h-[34px] font-mono text-xs"
+            >
+              {REF_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value || "all"} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
 
-            <div className="sm:col-span-3">
-              <label
-                htmlFor="audit-limit"
-                className="block text-xs font-semibold text-[var(--sp-ink-muted)] mb-1"
-              >
-                Batas baris
-              </label>
-              <select
-                id="audit-limit"
-                className="sp-input w-full"
-                value={limit}
-                onChange={(e) => setLimit(Number(e.target.value))}
-              >
-                <option value={50}>50 terbaru</option>
-                <option value={100}>100 terbaru</option>
-                <option value={200}>200 terbaru</option>
-              </select>
-            </div>
+            <select
+              aria-label="Batas baris"
+              value={limit}
+              onChange={(e) => setLimit(Number(e.target.value))}
+              className="sp-input min-h-[34px] font-mono text-xs"
+            >
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+              <option value={200}>200</option>
+            </select>
           </div>
         </div>
 
-        <div className="p-4 sm:p-5">
-          {isLoading && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="sp-inset p-8 text-center text-sm text-[var(--sp-ink-secondary)]"
-            >
-              Memuat rekaman Audit Log...
-            </div>
-          )}
-
-          {!isLoading && error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-[rgba(185,28,28,0.28)] bg-[var(--sp-danger-soft)] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-            >
-              <div className="flex items-start gap-2.5 text-[var(--sp-danger)] text-sm">
-                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-              <button
-                type="button"
-                className="sp-btn-secondary"
-                onClick={() => void loadLogs()}
-              >
-                Coba lagi
-              </button>
-            </div>
-          )}
-
-          {!isLoading && !error && logs.length === 0 && (
-            <div className="sp-inset p-8 text-center space-y-2">
-              <History
-                className="w-7 h-7 mx-auto text-[var(--sp-ink-muted)]"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-semibold text-[var(--sp-ink)]">
-                Tidak ada event audit yang cocok
-              </p>
-              <p className="text-xs text-[var(--sp-ink-secondary)] max-w-md mx-auto">
-                Ubah filter atau jalankan aksi seperti Login Demo dan Muat
-                Dataset Demo untuk mulai merekam aktivitas.
-              </p>
-            </div>
-          )}
-
-          {!isLoading && !error && logs.length > 0 && (
-            <>
-              <div className="hidden lg:block overflow-x-auto border border-[var(--sp-border)] rounded-lg">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-[var(--sp-inset)] border-b border-[var(--sp-border)] text-xs font-semibold uppercase tracking-wide text-[var(--sp-ink-muted)]">
-                      <th className="py-3 px-4">Waktu (WIB)</th>
-                      <th className="py-3 px-3">Aktor</th>
-                      <th className="py-3 px-3">Event</th>
-                      <th className="py-3 px-3">Referensi</th>
-                      <th className="py-3 px-3">Perubahan</th>
-                      <th className="py-3 px-4 text-right">Detail</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--sp-border)]">
-                    {logs.map((entry) => {
-                      const isExpanded = expandedId === entry.id;
-                      const hasDiff =
-                        entry.before !== null && entry.after !== null;
-                      const hasDetail =
-                        entry.before !== null || entry.after !== null;
-                      const diffRows = isExpanded
-                        ? computeJsonDiff(entry.before, entry.after)
-                        : [];
-                      const isRaw = Boolean(rawJsonMode[entry.id]);
-
-                      return (
-                        <Fragment key={entry.id}>
-                          <tr className="hover:bg-[var(--sp-canvas)] transition-colors">
-                            <td className="py-3.5 px-4 text-xs tabular-nums text-[var(--sp-ink-muted)] whitespace-nowrap">
-                              {formatTimestampWib(entry.createdAt)}
-                            </td>
-                            <td className="py-3.5 px-3 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold border ${actorBadgeClass(
-                                  entry.actor,
-                                )}`}
-                              >
-                                {actorLabel(entry.actor)}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-3">
-                              <div className="text-xs font-semibold text-[var(--sp-ink)]">
-                                {formatEventLabel(entry.event)}
-                              </div>
-                              <div className="font-mono text-[11px] text-[var(--sp-ink-muted)] mt-0.5">
-                                {entry.event}
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-3 whitespace-nowrap">
-                              <div className="text-[11px] text-[var(--sp-ink-muted)]">
-                                {entry.refType}
-                              </div>
-                              <div className="font-mono text-xs text-[var(--sp-ink)]">
-                                {entry.refId}
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-3 whitespace-nowrap">
-                              {hasDiff ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] border border-[rgba(154,52,18,0.25)]">
-                                  Ada Diff
-                                </span>
-                              ) : hasDetail ? (
-                                <span className="text-xs text-[var(--sp-ink-muted)]">
-                                  Snapshot
-                                </span>
-                              ) : (
-                                <span className="text-xs text-[var(--sp-ink-muted)]">
-                                  -
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              {hasDetail ? (
-                                <button
-                                  type="button"
-                                  aria-expanded={isExpanded}
-                                  onClick={() => toggleExpand(entry.id)}
-                                  className="sp-btn-secondary min-h-[38px] px-3 text-xs"
-                                >
-                                  {isExpanded ? "Tutup" : "Detail"}
-                                  {isExpanded ? (
-                                    <ChevronUp className="w-4 h-4" aria-hidden="true" />
-                                  ) : (
-                                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                                  )}
-                                </button>
-                              ) : (
-                                <span className="text-xs text-[var(--sp-ink-muted)]">
-                                  Kosong
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                          {isExpanded && (
-                            <tr className="bg-[var(--sp-canvas)]">
-                              <td colSpan={6} className="p-4">
-                                <div className="space-y-3">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-xs font-semibold text-[var(--sp-ink)]">
-                                      Perbandingan Data (ID: {entry.id})
-                                    </p>
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleRawJson(entry.id)}
-                                      className="sp-btn-secondary min-h-[36px] px-3 text-xs"
-                                    >
-                                      {isRaw
-                                        ? "Tampilkan tabel diff"
-                                        : "Tampilkan JSON mentah"}
-                                    </button>
-                                  </div>
-
-                                  {isRaw ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                      <div className="sp-card p-3">
-                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sp-ink-muted)] mb-1.5">
-                                          Before
-                                        </p>
-                                        <pre className="text-xs font-mono text-[var(--sp-ink)] overflow-x-auto whitespace-pre-wrap break-all">
-                                          {JSON.stringify(entry.before, null, 2)}
-                                        </pre>
-                                      </div>
-                                      <div className="sp-card p-3">
-                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sp-ink-muted)] mb-1.5">
-                                          After
-                                        </p>
-                                        <pre className="text-xs font-mono text-[var(--sp-ink)] overflow-x-auto whitespace-pre-wrap break-all">
-                                          {JSON.stringify(entry.after, null, 2)}
-                                        </pre>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <div className="overflow-x-auto border border-[var(--sp-border)] rounded-lg bg-[var(--sp-card)]">
-                                      <table className="w-full text-left border-collapse text-xs">
-                                        <thead>
-                                          <tr className="bg-[var(--sp-inset)] border-b border-[var(--sp-border)] text-[var(--sp-ink-muted)] uppercase tracking-wide">
-                                            <th className="py-2 px-3">Field</th>
-                                            <th className="py-2 px-3">Status</th>
-                                            <th className="py-2 px-3">Sebelum</th>
-                                            <th className="py-2 px-3">Sesudah</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-[var(--sp-border)]">
-                                          {diffRows.map((row) => {
-                                            const badge = diffKindLabel(row.kind);
-                                            return (
-                                              <tr key={row.key}>
-                                                <td className="py-2 px-3 font-mono font-medium text-[var(--sp-ink)] whitespace-nowrap">
-                                                  {row.key}
-                                                </td>
-                                                <td className="py-2 px-3 whitespace-nowrap">
-                                                  <span
-                                                    className={`inline-flex px-2 py-0.5 rounded text-[11px] font-semibold border ${badge.cls}`}
-                                                  >
-                                                    {badge.text}
-                                                  </span>
-                                                </td>
-                                                <td className="py-2 px-3 font-mono text-[var(--sp-ink-secondary)] break-all max-w-[260px]">
-                                                  {row.beforeValue}
-                                                </td>
-                                                <td className="py-2 px-3 font-mono text-[var(--sp-ink)] break-all max-w-[260px]">
-                                                  {row.afterValue}
-                                                </td>
-                                              </tr>
-                                            );
-                                          })}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 lg:hidden">
-                {logs.map((entry) => {
-                  const isExpanded = expandedId === entry.id;
-                  const hasDiff = entry.before !== null && entry.after !== null;
-                  const hasDetail =
-                    entry.before !== null || entry.after !== null;
-                  const diffRows = isExpanded
-                    ? computeJsonDiff(entry.before, entry.after)
-                    : [];
+        <div className="overflow-x-auto">
+          {isLoading ? (
+            <p className="p-8 text-center font-mono text-xs text-[var(--sp-ink-muted)]">
+              Memuat log...
+            </p>
+          ) : logs.length === 0 ? (
+            <p className="p-8 text-center font-mono text-xs text-[var(--sp-ink-muted)]">
+              Tidak ada event.
+            </p>
+          ) : (
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--sp-line)] font-mono text-[10px] uppercase tracking-wider text-[var(--sp-ink-muted)]">
+                  <th className="px-4 py-2.5 text-left font-normal">Waktu</th>
+                  <th className="px-4 py-2.5 text-left font-normal">Aktor</th>
+                  <th className="px-4 py-2.5 text-left font-normal">Event</th>
+                  <th className="px-4 py-2.5 text-left font-normal">Ref</th>
+                  <th className="px-4 py-2.5 text-right font-normal">Diff</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--sp-line)] font-mono">
+                {logs.map((log) => {
+                  const isOpen = expandedId === log.id;
+                  const showRaw = Boolean(rawJsonMode[log.id]);
+                  const diffRows = computeJsonDiff(log.before, log.after);
+                  const hasPayload =
+                    log.before !== null || log.after !== null;
 
                   return (
-                    <article
-                      key={entry.id}
-                      className="border border-[var(--sp-border)] rounded-lg p-4 bg-[var(--sp-card)] space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${actorBadgeClass(
-                            entry.actor,
-                          )}`}
-                        >
-                          {actorLabel(entry.actor)}
-                        </span>
-                        <span className="text-[11px] tabular-nums text-[var(--sp-ink-muted)]">
-                          {formatTimestampWib(entry.createdAt)}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-[var(--sp-ink)]">
-                          {formatEventLabel(entry.event)}
-                        </p>
-                        <p className="font-mono text-[11px] text-[var(--sp-ink-muted)] mt-0.5">
-                          {entry.refType}: {entry.refId}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        {hasDiff ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] border border-[rgba(154,52,18,0.25)]">
-                            Ada Diff
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[var(--sp-ink-muted)]">
-                            {hasDetail ? "Snapshot data" : "Tanpa payload"}
-                          </span>
-                        )}
-                        {hasDetail && (
-                          <button
-                            type="button"
-                            aria-expanded={isExpanded}
-                            onClick={() => toggleExpand(entry.id)}
-                            className="sp-btn-secondary min-h-[40px] px-3 text-xs"
+                    <Fragment key={log.id}>
+                      <tr className="sp-row-hover">
+                        <td className="px-4 py-2.5 text-[var(--sp-ink-muted)] whitespace-nowrap">
+                          {formatTimestampWib(log.createdAt)}
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span
+                            className={`text-[10px] px-2 py-0.5 border rounded-[2px] uppercase ${actorBadgeClass(log.actor)}`}
                           >
-                            {isExpanded ? "Tutup Detail" : "Lihat Detail"}
-                          </button>
-                        )}
-                      </div>
-                      {isExpanded && (
-                        <div className="sp-inset p-3 space-y-2">
-                          {diffRows.map((row) => {
-                            const badge = diffKindLabel(row.kind);
-                            return (
-                              <div
-                                key={row.key}
-                                className="border-b border-[var(--sp-border)] pb-2 last:border-b-0 last:pb-0 text-xs space-y-1"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-mono font-semibold text-[var(--sp-ink)]">
-                                    {row.key}
-                                  </span>
-                                  <span
-                                    className={`inline-flex px-1.5 py-0.5 rounded text-[11px] font-semibold border ${badge.cls}`}
-                                  >
-                                    {badge.text}
-                                  </span>
-                                </div>
-                                <div className="font-mono text-[11px] text-[var(--sp-ink-muted)] break-all">
-                                  Sebelum: {row.beforeValue}
-                                </div>
-                                <div className="font-mono text-[11px] text-[var(--sp-ink)] break-all">
-                                  Sesudah: {row.afterValue}
-                                </div>
+                            {log.actor}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 font-sans text-[var(--sp-ink)] whitespace-nowrap">
+                          {formatEventLabel(log.event)}
+                        </td>
+                        <td className="px-4 py-2.5 text-[var(--sp-ink-2)] whitespace-nowrap">
+                          {log.refType}
+                          {log.refId ? ` · ${log.refId}` : ""}
+                        </td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                          {hasPayload ? (
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              onClick={() =>
+                                setExpandedId((prev) =>
+                                  prev === log.id ? null : log.id,
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 border border-[var(--sp-line-strong)] bg-[var(--sp-elevated)] text-[var(--sp-ink-2)] text-[10px]"
+                            >
+                              <span>{isOpen ? "Tutup" : "Diff"}</span>
+                              <ChevronDown
+                                className={`w-3 h-3 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : (
+                            <span className="text-[var(--sp-ink-muted)]">-</span>
+                          )}
+                        </td>
+                      </tr>
+
+                      {isOpen && (
+                        <tr>
+                          <td colSpan={5} className="bg-[var(--sp-canvas)] px-4 py-3 border-t border-[var(--sp-line)]">
+                            <div className="space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--sp-ink-muted)]">
+                                  before / after · {log.id}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRawJsonMode((prev) => ({
+                                      ...prev,
+                                      [log.id]: !prev[log.id],
+                                    }))
+                                  }
+                                  className="px-2 py-1 border border-[var(--sp-line-strong)] bg-[var(--sp-card)] text-[var(--sp-ink)] text-[10px] font-mono"
+                                >
+                                  {showRaw ? "Tabel Diff" : "Raw JSON"}
+                                </button>
                               </div>
-                            );
-                          })}
-                        </div>
+
+                              {showRaw ? (
+                                <pre className="p-3 bg-[var(--sp-card)] border border-[var(--sp-line)] text-[10px] font-mono text-[var(--sp-ink-2)] overflow-x-auto max-h-60">
+                                  {JSON.stringify(
+                                    { before: log.before, after: log.after },
+                                    null,
+                                    2,
+                                  )}
+                                </pre>
+                              ) : (
+                                <div className="overflow-x-auto border border-[var(--sp-line)]">
+                                  <table className="w-full text-[11px] font-mono border-collapse">
+                                    <thead>
+                                      <tr className="border-b border-[var(--sp-line)] text-[10px] uppercase text-[var(--sp-ink-muted)] bg-[var(--sp-card)]">
+                                        <th className="px-3 py-1.5 text-left font-normal">Field</th>
+                                        <th className="px-3 py-1.5 text-left font-normal">Before</th>
+                                        <th className="px-3 py-1.5 text-left font-normal">After</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--sp-line)]">
+                                      {diffRows.map((row) => (
+                                        <tr key={row.key} className={diffKindClass(row.kind)}>
+                                          <td className="px-3 py-1.5 font-semibold whitespace-nowrap">
+                                            {row.key}
+                                          </td>
+                                          <td className="px-3 py-1.5 break-all">
+                                            {row.beforeValue}
+                                          </td>
+                                          <td className="px-3 py-1.5 break-all">
+                                            {row.afterValue}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </article>
+                    </Fragment>
                   );
                 })}
-              </div>
-            </>
+              </tbody>
+            </table>
           )}
         </div>
       </section>

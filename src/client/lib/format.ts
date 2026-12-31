@@ -1,7 +1,28 @@
-import type { Channel, DisputeTicketStatus, ReturnStatus } from "../../shared/types";
+import type {
+  AuditRunStatus,
+  CaseVerdict,
+  Channel,
+  DisputeTicketStatus,
+  LeakageCategory,
+  ProposedActionStatus,
+  ProposedActionType,
+  ReturnStatus,
+  RiskLevel,
+} from "../../shared/types";
 
 export function formatRupiah(amount: number): string {
-  return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
+  const sign = amount < 0 ? "-" : "";
+  return `${sign}Rp ${Math.abs(Math.round(amount)).toLocaleString("id-ID")}`;
+}
+
+export function formatWeightKg(grams: number): string {
+  if (grams >= 1000) {
+    return `${(grams / 1000).toLocaleString("id-ID", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 2,
+    })} kg`;
+  }
+  return `${grams.toLocaleString("id-ID")} g`;
 }
 
 export function formatTimestampWib(iso: string | null | undefined): string {
@@ -29,6 +50,141 @@ export function formatChannelLabel(channel: Channel | string): string {
   if (channel === "tokopedia") return "Tokopedia";
   if (channel === "tiktok") return "TikTok Shop";
   return channel;
+}
+
+export function formatCategoryLabel(category: LeakageCategory | string): string {
+  switch (category) {
+    case "L1":
+      return "L1 Ongkir & Berat";
+    case "L2":
+      return "L2 Biaya Berlapis";
+    case "L3":
+      return "L3 Retur Bermasalah";
+    case "L4":
+      return "L4 Dana Tidak Cair";
+    default:
+      return category;
+  }
+}
+
+export function formatCategoryShort(category: LeakageCategory | string): string {
+  switch (category) {
+    case "L1":
+      return "Ongkir & Berat";
+    case "L2":
+      return "Biaya Platform";
+    case "L3":
+      return "Retur & Refund";
+    case "L4":
+      return "Settlement";
+    default:
+      return category;
+  }
+}
+
+const SUBTYPE_LABELS: Record<string, string> = {
+  shipping_weight_overcharge: "Selisih berat & ongkir kurir",
+  weight_overcharge: "Selisih berat ongkir",
+  volumetric_overcharge: "Selisih berat volumetrik",
+  admin_fee_overcharge: "Biaya admin berlebih",
+  service_fee_overcharge: "Biaya layanan berlebih",
+  payment_fee_overcharge: "Biaya transaksi berlebih",
+  multi_fee_overcharge: "Biaya platform berlebih (multi)",
+  fee_overcharge: "Potongan biaya platform berlebih",
+  duplicate_admin_fee: "Potongan biaya admin ganda",
+  duplicate_service_fee: "Potongan biaya layanan ganda",
+  duplicate_payment_fee: "Potongan biaya transaksi ganda",
+  duplicate_platform_fee: "Potongan biaya platform ganda",
+  L3a_unreturned_item: "Refund cair (> H+7) tanpa barang kembali",
+  L3b_weak_evidence_or_good_condition: "Refund bukti lemah atau barang diterima GOOD",
+  L3b_false_damage_claim: "Klaim rusak tanpa bukti (barang GOOD)",
+  L3c_pending_out_of_window: "Retur pending melewati batas 7 hari",
+  L3c_pending_weak_evidence: "Retur pending tanpa bukti kuat",
+  L3c_pending_no_evidence_changed_mind: "Retur pending berubah pikiran tanpa bukti",
+  missing_settlement: "Settlement belum cair (> H+5)",
+  settlement_shortfall: "Nominal settlement kurang cair",
+};
+
+export function formatSubtypeLabel(subtype: string | undefined | null): string {
+  if (!subtype) return "-";
+  return SUBTYPE_LABELS[subtype] ?? subtype.replaceAll("_", " ");
+}
+
+export function formatRunStatusLabel(status: AuditRunStatus | string): string {
+  switch (status) {
+    case "running":
+      return "Berjalan";
+    case "awaiting_approval":
+      return "Menunggu Approval";
+    case "completed":
+      return "Selesai";
+    case "failed":
+      return "Gagal";
+    default:
+      return status;
+  }
+}
+
+export function formatActionTypeLabel(type: ProposedActionType | string): string {
+  switch (type) {
+    case "submit_dispute":
+      return "Ajukan Banding Marketplace";
+    case "decide_refund":
+      return "Putuskan Refund Retur";
+    case "send_notification":
+      return "Kirim Notifikasi Ringkasan";
+    default:
+      return type;
+  }
+}
+
+export function formatActionStatusLabel(
+  status: ProposedActionStatus | string,
+): string {
+  switch (status) {
+    case "pending":
+      return "Menunggu Persetujuan";
+    case "approved":
+      return "Disetujui";
+    case "modified":
+      return "Diubah & Disetujui";
+    case "rejected":
+      return "Ditolak";
+    case "executed":
+      return "Sudah Dieksekusi";
+    case "failed":
+      return "Eksekusi Gagal";
+    default:
+      return status;
+  }
+}
+
+export function formatCaseVerdictLabel(verdict: CaseVerdict | string): string {
+  switch (verdict) {
+    case "claim":
+      return "Layak Klaim";
+    case "refund_decision":
+      return "Keputusan Retur";
+    case "manual_review":
+      return "Tinjau Manual";
+    case "write_off":
+      return "Write-Off";
+    default:
+      return verdict;
+  }
+}
+
+export function formatRiskLevelLabel(risk: RiskLevel | string): string {
+  switch (risk) {
+    case "high":
+      return "Risiko Tinggi";
+    case "medium":
+      return "Risiko Sedang";
+    case "low":
+      return "Risiko Rendah";
+    default:
+      return risk;
+  }
 }
 
 export function formatTicketStatusLabel(status: DisputeTicketStatus): string {
@@ -136,9 +292,23 @@ export function computeJsonDiff(before: unknown, after: unknown): JsonDiffRow[] 
     const beforeStr = stringifyCompact(before);
     const afterStr = stringifyCompact(after);
     if (beforeStr === afterStr) {
-      return [{ key: "nilai", kind: "unchanged", beforeValue: beforeStr, afterValue: afterStr }];
+      return [
+        {
+          key: "nilai",
+          kind: "unchanged",
+          beforeValue: beforeStr,
+          afterValue: afterStr,
+        },
+      ];
     }
-    return [{ key: "nilai", kind: "changed", beforeValue: beforeStr, afterValue: afterStr }];
+    return [
+      {
+        key: "nilai",
+        kind: "changed",
+        beforeValue: beforeStr,
+        afterValue: afterStr,
+      },
+    ];
   }
 
   const keys = Array.from(
@@ -150,8 +320,11 @@ export function computeJsonDiff(before: unknown, after: unknown): JsonDiffRow[] 
 
   const rows: JsonDiffRow[] = [];
   for (const key of keys) {
-    const hasBefore = beforeObj !== null && Object.prototype.hasOwnProperty.call(beforeObj, key);
-    const hasAfter = afterObj !== null && Object.prototype.hasOwnProperty.call(afterObj, key);
+    const hasBefore =
+      beforeObj !== null &&
+      Object.prototype.hasOwnProperty.call(beforeObj, key);
+    const hasAfter =
+      afterObj !== null && Object.prototype.hasOwnProperty.call(afterObj, key);
     const bVal = hasBefore ? beforeObj[key] : undefined;
     const aVal = hasAfter ? afterObj[key] : undefined;
     const bStr = hasBefore ? stringifyCompact(bVal) : "(tidak ada)";
@@ -164,7 +337,12 @@ export function computeJsonDiff(before: unknown, after: unknown): JsonDiffRow[] 
     } else if (bStr !== aStr) {
       rows.push({ key, kind: "changed", beforeValue: bStr, afterValue: aStr });
     } else {
-      rows.push({ key, kind: "unchanged", beforeValue: bStr, afterValue: aStr });
+      rows.push({
+        key,
+        kind: "unchanged",
+        beforeValue: bStr,
+        afterValue: aStr,
+      });
     }
   }
   return rows;

@@ -12,8 +12,8 @@
 | 26-27 Des 2026 | Fase 1 | Skema D1, migrasi, *seed* aturan tarif, dan generator dataset demo + *ground truth* | Selesai (`dfd5026`) |
 | 27-28 Des 2026 | Fase 2 | Fitur impor CSV, *pre-screening* L1-L4, dan *endpoint sandbox* | Selesai (`7bc0011`) |
 | 28-30 Des 2026 | Fase 3 | *Agent loop* Gemini (+ *fallback* Groq), seluruh *tools*, *SSE trace*, dan penyimpanan status | Selesai (`4daf856`) |
-| 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, dan *Audit Run* | Berjalan |
-| 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Backend Selesai (`45de91d`), Sisa UI |
+| 29-31 Des 2026 | Fase 4 | Antarmuka *Landing*, *Dashboard*, *Import Data*, *Audit Run*, dan *Detail Kasus* (Full Dark Precision Console) | Selesai |
+| 31 Des-1 Jan 2027 | Fase 5 | *Approval Inbox*, *Modify/Reject*, *re-planning*, PDF, dan notifikasi | Selesai |
 | 1-2 Jan 2027 | Fase 6 | *Sandbox Seller Center*, *Audit Log*, *rate limit*, dan *deployment* Cloudflare | Selesai (`fa1d6f9`, `d1a8492`), Sisa Secrets |
 | 2 Jan 2027 | Freeze | *Feature freeze* internal, uji *ground truth*, dan perbaikan *bug* | Belum |
 | 2-4 Jan 2027 | Dokumen | Penyusunan proposal teknis, tangkapan layar, README, dan poster | Berjalan |
@@ -42,15 +42,15 @@
 - [x] *Agent orchestrator loop* (maks. 25 langkah / 40 *tool call*, mitigasi *prompt injection*, simpan `agent_steps`)
 - [x] Endpoint `POST /api/runs`, `GET /api/runs/:id`, dan *SSE streaming* `GET /api/runs/:id/stream`
 
-### Fase 4 (29-31 Des 2026)
-- [ ] Halaman *Landing* (tombol **Coba Demo 1 Klik**)
-- [ ] Halaman *Dashboard* (kartu ringkasan + grafik Recharts per kategori & channel + daftar run terakhir)
-- [ ] Halaman *Import Data* (unggah 2 CSV / tombol **Muat Dataset Demo** + tabel kandidat *pre-screening*)
-- [ ] Halaman *Audit Run* (input instruksi, *Plan Checklist*, *Live Agent Execution Trace* via SSE, ringkasan temuan)
-- [ ] Halaman *Detail Kasus* (tabel *expected vs actual*, data SKU, tracking, retur)
+### Fase 4 (29-31 Des 2026) - Selesai
+- [x] Halaman *Landing* (kolom perintah audit langsung + 3 preset + login & muat demo otomatis 1 klik)
+- [x] Halaman *Dashboard* (angka raksasa `Anton` + grafik Recharts per kategori & channel + daftar run terakhir)
+- [x] Halaman *Import Data* (unggah 2 CSV / tombol **Muat Demo** + tabel kandidat *pre-screening* L1-L4)
+- [x] Halaman *Audit Run* (input instruksi, *Plan Checklist*, *Segmented Meters* 25/40, *Live Agent Execution Trace* SSE kartu ringkas, ringkasan temuan)
+- [x] Halaman *Detail Kasus* (tabel *expected vs actual*, data SKU, tracking, retur, pratinjau PDF inline)
 
-### Fase 5 (31 Des-1 Jan 2027) - Backend Selesai, Sisa UI
-- [ ] Halaman *Approval Inbox* (badge pending, kartu bukti, pratinjau PDF, tombol **Approve / Modify / Reject**)
+### Fase 5 (31 Des-1 Jan 2027) - Selesai
+- [x] Halaman *Approval Inbox* (badge pending, kartu bukti, pratinjau PDF, tombol **Approve / Modify / Reject**)
 - [x] Endpoint `GET /api/actions` & `POST /api/actions/:id/decision`
 - [x] *Re-planning* nyata oleh agen saat user memilih **Reject** beserta alasan
 - [x] 4 eksekutor sisi server (`generateDisputeDossierPdf` via `pdf-lib`, `submitDisputeTicket`, `decideRefund`, `sendNotification` via Telegram/Resend)
